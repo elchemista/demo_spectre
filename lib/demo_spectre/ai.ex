@@ -31,6 +31,11 @@ defmodule DemoSpectre.AI do
   end
 
   install(Spectre.Directive)
+
+  if DemoSpectre.OutreachMission.available?() do
+    install(DemoSpectre.MissionTools)
+  end
+
   install(Spectre.Pulse)
   install(Spectre.Ledger)
   install(Spectre.Lab)

@@ -7,6 +7,7 @@ defmodule DemoSpectre.Agent do
   `governed:` restricts the root operation permissions rather than granting more.
   """
   use Spectre.Agent, stack: DemoSpectre.AI, server: DemoSpectre.AgentServer
+
   # Deterministic encoder + real Vettore index. Replace the encoder to test semantic quality.
   embedding(DemoSpectre.IntentEmbedding, model: "demo-intents-v1")
 
@@ -16,12 +17,35 @@ defmodule DemoSpectre.Agent do
     collect: [enabled: false]
   )
 
-  router(strategies: [:regex, :intent_dataset])
+  classifier(DemoSpectre.Model,
+    prompt: &DemoSpectre.IntentClassifier.prompt/1,
+    llm_opts: [structured_output?: false, max_attempts: 1, max_tokens: 64, llm_timeout: 15_000]
+  )
+
+  router(strategies: [:regex, :intent_dataset, :llm_classifier])
 
   flow :assistant do
     on(:status, regex: ~r/^(status|stato)$/i)
     on(:info, regex: ~r/^(info|aiuto)$/i)
     on(:history, regex: ~r/^(history|cronologia)$/i)
+  end
+
+  flow :missions do
+    on(:website,
+      match_with: [:regex],
+      regex: [
+        ~r"\A\s*missione\s+(?<action>bozza|invia)\s+(?<url>https?://\S+)\s*\z"iu,
+        ~r"\A\s*(?<url>https?://\S+)\s+(?<action>salva\s+(?:(?:la|una)\s+)?bozza|salva\s+e\s+invia|invia)\s*\z"iu,
+        ~r"\A\s*(?<action>salva\s+(?:(?:la|una)\s+)?bozza|salva\s+e\s+invia|invia)\s+(?:(?:per|da)\s+)?(?<url>https?://\S+)\s*\z"iu
+      ]
+    )
+
+    on(:website_draft, match_with: [:llm_classifier])
+    on(:website_delivery, match_with: [:llm_classifier])
+  end
+
+  flow :conversation do
+    on(:other, match_with: [:llm_classifier])
   end
 
   # The child gets its own Server, but reuses the root's existing GAM connection.

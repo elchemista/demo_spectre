@@ -1,6 +1,6 @@
 # Two Skill servers, one automatic GAM
 
-This demo already uses the Spectre 0.4 automatic integration. The Agent owns the
+This demo uses the Spectre 0.4 automatic integration. The Agent owns the
 conversation entry point; Research and Knowledge each run ordinary Server
 callbacks in a separate GenServer. Spectre connects them to the root's existing
 GAM boundary and its separate Domain process.
@@ -44,7 +44,9 @@ module, interaction and command responsible for each proposal.
    that mount may propose. For example, only Outreach lists its scoped
    `{{:skill, :outreach}, :kinetic, :send_email}` operation.
 3. [session.ex](../lib/demo_spectre/session.ex) starts the root once with session
-   identity, disk storage, operation configuration and `consumer: self()`.
+   identity, `storage: :ledger`, operation configuration and `consumer: self()`.
+   Its Stack-owned Ledger uses the application Ecto Repo; root and Skill
+   checkpoints use separate automatically scoped database keys.
    Spectre creates GAM and passes its existing connection to the children. This
    module relays authenticated UI input and events; it implements no GAM kernel.
 4. [outreach_server.ex](../lib/demo_spectre/skills/outreach_server.ex) uses Lens,
@@ -142,5 +144,5 @@ Skills and the real shared GAM, with a deterministic model and local mailbox.
 The core's all-tools Skill integration also asserts email/save Acts and Skill
 invocation Evidence through the root's single GAM projection.
 
-See [verification results](VERIFICATION.md), the [core Skill contract](../../spectre/docs/SKILLS.md)
+See [the verification guide](VERIFICATION.md), the [core Skill contract](https://github.com/elchemista/spectre/blob/main/docs/SKILLS.md)
 and the [GAM manifesto](https://spectre.guide/en/governed-act-model).

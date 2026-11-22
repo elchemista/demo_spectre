@@ -1,0 +1,12 @@
+flowchart TB
+  UI[LiveView] --> Session --> Root[AgentServer]
+  Root --> Research[Research Skill]
+  Root --> Knowledge[Knowledge Skill]
+  Root --> GAM[Managed GAM]
+  Research --> GAM
+  Knowledge --> GAM
+  GAM --> Domain[GAM Domain]
+  Domain --> DB[(PostgreSQL)]
+  Root -. checkpoint .-> DB
+  Research -. checkpoint .-> DB
+  Knowledge -. checkpoint .-> DB

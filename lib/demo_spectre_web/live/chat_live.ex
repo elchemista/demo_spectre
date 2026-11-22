@@ -4,6 +4,8 @@ defmodule DemoSpectreWeb.ChatLive do
   alias DemoSpectre.{Events, Session}
   alias Spectre.Server
   @skills %{"outreach" => :outreach, "knowledge" => :knowledge}
+  @consent_targets Map.put(@skills, "directive", :directive)
+  @dev_mailbox Application.compile_env(:demo_spectre, :dev_routes, false)
   @tools ~w(lens kinetic mnemonic prism beam directive pulse ledger lab)
 
   @impl true
@@ -19,10 +21,15 @@ defmodule DemoSpectreWeb.ChatLive do
         domain: "In attesa di connessione",
         target: "agent",
         mode: Application.get_env(:demo_spectre, :model_mode),
+        spectre_version: Spectre.version(),
+        missions_enabled: DemoSpectre.OutreachMission.available?(),
         form: to_form(%{"text" => ""}, as: :chat),
         previews: %{},
         skills: %{},
         pending: [],
+        activity_pending: %{},
+        mission_questions: %{},
+        dev_mailbox: @dev_mailbox,
         tool_hits: MapSet.new(),
         tools: @tools,
         revision: 0,
@@ -34,6 +41,7 @@ defmodule DemoSpectreWeb.ChatLive do
         last_route: nil,
         messages_count: 0,
         presentations: MapSet.new(),
+        presentation_materials: [],
         last_revision: nil,
         gam_cursor: nil,
         gam_loaded: 0,
@@ -67,7 +75,7 @@ defmodule DemoSpectreWeb.ChatLive do
            )
            |> message(
              "agent",
-             "Benvenuto. Apri il sito di esempio: la Skill Ricerca preparerà un’email. Nel frattempo puoi usare Memoria o avviare la diagnostica."
+             welcome(socket.assigns.missions_enabled)
            )}
 
         {:error, _} ->
@@ -111,6 +119,8 @@ defmodule DemoSpectreWeb.ChatLive do
     commands = %{
       "visit" => {fixture_url("studio"), "agent"},
       "empty" => {fixture_url("no-email"), "agent"},
+      "mission_draft" => {"missione bozza " <> fixture_url("studio"), "agent"},
+      "mission_send" => {"missione invia " <> fixture_url("studio"), "agent"},
       "diagnostics" => {"diagnostica", "agent"},
       "memory" => {"memoria", "agent"},
       "hello" => {"hello", "agent"},
@@ -170,20 +180,20 @@ defmodule DemoSpectreWeb.ChatLive do
       )
       when is_binary(skill) and is_binary(id) and is_binary(revision) and
              is_binary(presentation) and byte_size(revision) <= 20 do
-    with {:ok, mount} <- Map.fetch(@skills, skill),
+    with {:ok, mount} <- Map.fetch(@consent_targets, skill),
          {number, ""} <- Integer.parse(revision),
          true <- answer in ["confermo", "annulla"],
-         true <-
-           Enum.any?(
-             socket.assigns.pending,
-             &(&1.skill == mount and &1.id == id and &1.revision == number and
-                 &1.status == :foreground and &1.presentation.ref == presentation)
-           ) do
+         %{revision: ^number, status: :foreground, presentation: %{ref: ^presentation}} <-
+           pending_for(socket, mount, id) do
       decision = if answer == "confermo", do: :confirm, else: :reject
+      target = if mount == :directive, do: nil, else: mount
 
-      case Session.decide(socket.assigns.session, mount, presentation, decision) do
+      case Session.decide(socket.assigns.session, target, presentation, decision) do
         {:ok, _} ->
-          {:noreply, message(socket, "user", "#{answer} · #{label(mount)}")}
+          {:noreply,
+           socket
+           |> update(:activity_pending, &Map.delete(&1, presentation))
+           |> message("user", "#{answer} · #{label(mount)}")}
 
         {:error, _} ->
           {:noreply,
@@ -195,6 +205,27 @@ defmodule DemoSpectreWeb.ChatLive do
       end
     else
       _ -> {:noreply, put_flash(socket, :error, "Conferma scaduta o non più valida.")}
+    end
+  end
+
+  def handle_event(
+        "mission_answer",
+        %{"activity" => ref, "id" => id, "mission" => %{"text" => text}},
+        socket
+      )
+      when is_binary(ref) and is_binary(id) and is_binary(text) and byte_size(text) <= 4000 do
+    text = String.trim(text)
+
+    with false <- text == "",
+         %{id: ^id, revision: revision} <- socket.assigns.mission_questions[ref],
+         {:ok, _} <-
+           Session.input(socket.assigns.session, text, activity: ref, pending: {id, revision}) do
+      {:noreply,
+       socket
+       |> update(:mission_questions, &Map.delete(&1, ref))
+       |> message("user", text)}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "La risposta non è stata accettata.")}
     end
   end
 
@@ -263,20 +294,18 @@ defmodule DemoSpectreWeb.ChatLive do
     :exit, _ -> {:noreply, diagnostics_unavailable(assign(socket, :refresh_scheduled, false))}
   end
 
-  def handle_info({:presentation, show}, socket) do
-    ref = show["presentation_ref"]
-
-    item = %{
-      id: "show-" <> ref,
-      source: "gam",
-      body: show["rendered_payload"],
-      kind: :presentation,
-      ref: ref
-    }
+  def handle_info(
+        {:presentation, %{"presentation_ref" => ref, "rendered_payload" => body}},
+        socket
+      ) do
+    item = %{id: "show-" <> ref, source: "gam", body: body, kind: :presentation, ref: ref}
 
     {:noreply,
      socket
-     |> assign(:presentations, MapSet.put(socket.assigns.presentations, ref))
+     |> update(:presentations, &MapSet.put(&1, ref))
+     |> update(:presentation_materials, fn materials ->
+       [{ref, body} | List.keydelete(materials, ref, 0)] |> Enum.take(150)
+     end)
      |> stream_insert(:messages, item, limit: -150)}
   end
 
@@ -287,9 +316,7 @@ defmodule DemoSpectreWeb.ChatLive do
     do: {:noreply, agent_event(socket, :agent, event)}
 
   def handle_info({:demo_event, event}, socket) do
-    item =
-      Map.put(event, :text, inspect(event.data, pretty: true, limit: 15, printable_limit: 1800))
-
+    item = event_item(event)
     socket = stream_insert(socket, :activity, item, at: 0, limit: 150)
 
     socket =
@@ -322,6 +349,9 @@ defmodule DemoSpectreWeb.ChatLive do
         %{kind: :effect, data: %{class: class}} when class in ["demo.email", "demo.beam"] ->
           stream_insert(socket, :mailbox, item, at: 0, limit: 100)
 
+        %{kind: :draft} ->
+          stream_insert(socket, :mailbox, item, at: 0, limit: 100)
+
         _ ->
           socket
       end
@@ -341,8 +371,11 @@ defmodule DemoSpectreWeb.ChatLive do
       session: nil,
       agent: nil,
       pending: [],
+      activity_pending: %{},
+      mission_questions: %{},
       previews: %{},
-      presentations: MapSet.new()
+      presentations: MapSet.new(),
+      presentation_materials: []
     )
   end
 
@@ -488,7 +521,76 @@ defmodule DemoSpectreWeb.ChatLive do
   defp agent_event(socket, skill, {:callback_error, _, callback, _}),
     do: message(socket, "system", "Errore #{label(skill)} / #{callback}. Consulta il log locale.")
 
+  defp agent_event(socket, :agent, {:activity, activity, event}),
+    do: mission_event(socket, activity, event)
+
   defp agent_event(socket, _, _), do: socket
+
+  defp mission_event(socket, %{ref: activity, revision: revision}, {:pending, ref}) do
+    case List.keyfind(socket.assigns.presentation_materials, ref, 0) do
+      {^ref, body} ->
+        pending = %{
+          id: ref,
+          revision: revision,
+          skill: :directive,
+          activity_ref: activity,
+          status: :foreground,
+          presentation: %{ref: ref, rendered_payload: body}
+        }
+
+        socket
+        |> clear_mission_inputs(activity)
+        |> update(:activity_pending, &Map.put(&1, ref, pending))
+
+      nil ->
+        socket
+    end
+  end
+
+  defp mission_event(socket, %{ref: ref}, {:waiting_input, %{prompt: prompt} = wait})
+       when is_binary(prompt) do
+    socket
+    |> clear_mission_inputs(ref)
+    |> update(:mission_questions, &Map.put(&1, ref, wait))
+  end
+
+  defp mission_event(socket, %{ref: ref}, {:completed, _}), do: clear_mission_inputs(socket, ref)
+  defp mission_event(socket, %{ref: ref}, {:failed, _}), do: clear_mission_inputs(socket, ref)
+  defp mission_event(socket, %{ref: ref}, :cancelled), do: clear_mission_inputs(socket, ref)
+  defp mission_event(socket, _activity, _event), do: socket
+
+  defp clear_mission_inputs(socket, activity) do
+    socket
+    |> update(
+      :activity_pending,
+      &Map.reject(&1, fn {_, pending} -> pending.activity_ref == activity end)
+    )
+    |> update(:mission_questions, &Map.delete(&1, activity))
+  end
+
+  defp pending_for(socket, :directive, id), do: socket.assigns.activity_pending[id]
+
+  defp pending_for(socket, skill, id),
+    do: Enum.find(socket.assigns.pending, &(&1.skill == skill and &1.id == id))
+
+  defp event_item(%{kind: :draft, data: %{to: to, subject: subject, body: body}} = event),
+    do: %{
+      id: event.id,
+      time: event.time,
+      kind: :draft,
+      text: "A: #{to}\nOggetto: #{subject}\n\n#{body}"
+    }
+
+  defp event_item(event),
+    do: Map.put(event, :text, inspect(event.data, pretty: true, limit: 15, printable_limit: 1800))
+
+  defp welcome(true),
+    do:
+      "Ciao! Puoi scrivermi normalmente. Se vuoi cercare un contatto su un sito e preparare un’email, dimmi cosa ti serve. Puoi continuare a scrivere mentre Directive lavora."
+
+  defp welcome(false),
+    do:
+      "Benvenuto. Apri il sito di esempio per preparare un’email. Puoi continuare a usare Memoria o avviare la diagnostica."
 
   @spec preview_label(atom()) :: String.t()
   defp preview_label(:streaming), do: "anteprima · proposta in preparazione"
@@ -519,6 +621,7 @@ defmodule DemoSpectreWeb.ChatLive do
           "agent" => "Agente",
           "outreach" => "Ricerca",
           "knowledge" => "Memoria",
+          "directive" => "Directive",
           "user" => "Tu",
           "gam" => "GAM · richiesta di consenso",
           "system" => "Sistema"

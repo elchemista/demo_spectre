@@ -8,9 +8,15 @@
 import Config
 
 config :demo_spectre,
+  ecto_repos: [DemoSpectre.Repo],
   generators: [timestamp_type: :utc_datetime],
   data_root: Path.expand("../data", __DIR__),
   model_mode: :deterministic
+
+config :demo_spectre, DemoSpectre.Repo, pool_size: 16
+
+config :demo_spectre, DemoSpectre.Mailer, adapter: Swoosh.Adapters.Local
+config :swoosh, :api_client, false
 
 # Configure the endpoint
 config :demo_spectre, DemoSpectreWeb.Endpoint,

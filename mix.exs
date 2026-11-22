@@ -8,6 +8,7 @@ defmodule DemoSpectre.MixProject do
       elixir: "~> 1.19",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
+      lockfile: if(local_spectre?(), do: "mix.local.lock", else: "mix.lock"),
       aliases: aliases(),
       deps: deps(),
       compilers: [:phoenix_live_view] ++ Mix.compilers(),
@@ -44,6 +45,9 @@ defmodule DemoSpectre.MixProject do
         # Enables reproducible VETTORE_BUILD=1 source builds on clean machines.
         {:rustler, "~> 0.38.0", runtime: false},
         {:req, "~> 0.5"},
+        {:swoosh, "~> 1.30"},
+        {:ecto_sql, "~> 3.14"},
+        {:postgrex, "~> 0.22.4"},
         {:phoenix, "~> 1.8.16"},
         {:phoenix_html, "~> 4.1"},
         {:phoenix_live_reload, "~> 1.2", only: :dev},
@@ -78,7 +82,7 @@ defmodule DemoSpectre.MixProject do
     {pins, _} = Code.eval_file("spectre.lock.exs", __DIR__)
 
     Enum.map(pins, fn {name, %{git: git, ref: ref}} ->
-      if System.get_env("SPECTRE_LOCAL_DEPS") == "1" do
+      if local_spectre?() do
         {name, path: Path.expand("../#{name}", __DIR__), override: true}
       else
         unless Regex.match?(~r/\A[0-9a-f]{40}\z/, ref),
@@ -89,6 +93,8 @@ defmodule DemoSpectre.MixProject do
     end)
   end
 
+  defp local_spectre?, do: System.get_env("SPECTRE_LOCAL_DEPS") == "1"
+
   # Aliases are shortcuts or tasks specific to the current project.
   # For example, to install project dependencies and perform other setup tasks, run:
   #
@@ -97,7 +103,9 @@ defmodule DemoSpectre.MixProject do
   # See the documentation for `Mix` for more info on aliases.
   defp aliases do
     [
-      setup: ["deps.get", "assets.setup", "assets.build"],
+      setup: ["deps.get", "ecto.setup", "assets.setup", "assets.build"],
+      "ecto.setup": ["ecto.create", "ecto.migrate"],
+      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
       "assets.setup": ["tailwind.install --if-missing", "esbuild.install --if-missing"],
       "assets.build": ["compile", "tailwind demo_spectre", "esbuild demo_spectre"],
       "assets.deploy": [

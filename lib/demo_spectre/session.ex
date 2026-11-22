@@ -10,6 +10,23 @@ defmodule DemoSpectre.Session do
   use GenServer, restart: :temporary, shutdown: 40_000
   alias Spectre.Server
 
+  @mission_operations (if DemoSpectre.OutreachMission.available?() do
+                         %{
+                           save_draft: [
+                             confirm: true,
+                             class: "demo.draft",
+                             message: "Salvare questa bozza?"
+                           ],
+                           send_draft: [
+                             confirm: true,
+                             class: "demo.mission_email",
+                             message: "Inviare questa bozza alla casella di sviluppo?"
+                           ]
+                         }
+                       else
+                         %{}
+                       end)
+
   @doc "Starts a monitored browser session."
   @spec start(pid()) :: {:ok, pid()} | {:error, term()}
   def start(owner), do: DynamicSupervisor.start_child(DemoSpectre.Sessions, {__MODULE__, owner})
@@ -33,8 +50,9 @@ defmodule DemoSpectre.Session do
   @doc "Acknowledges rendering; this does not approve an action."
   @spec presented(pid(), String.t()) :: :ok | {:error, term()}
   def presented(session, ref), do: GenServer.call(session, {:presented, ref})
-  @doc "Submits the UI owner's decision for one exact presentation."
-  @spec decide(pid(), atom(), String.t(), :confirm | :reject) :: {:ok, term()} | {:error, term()}
+  @doc "Submits the UI owner's decision for one exact presentation. Use nil for an Activity."
+  @spec decide(pid(), atom() | nil, String.t(), :confirm | :reject) ::
+          {:ok, term()} | {:error, term()}
   def decide(session, skill, ref, decision),
     do: GenServer.call(session, {:decide, skill, ref, decision}, :infinity)
 
@@ -49,6 +67,7 @@ defmodule DemoSpectre.Session do
       Spectre.Stack.Runtime.start_link(DemoSpectre.AI,
         name: stack_name,
         packages: [
+          spectre_ledger: [server_store: [backend: :postgres, repo: DemoSpectre.Repo]],
           lens: [network_policy: :any],
           mnemonic: [
             storage_id: "demo-session:" <> id,
@@ -58,8 +77,6 @@ defmodule DemoSpectre.Session do
         ]
       )
 
-    path = Path.join(Application.fetch_env!(:demo_spectre, :data_root), id <> ".ledger")
-    {:ok, store} = Spectre.Ledger.ServerStore.start_link(path: path)
     domain = "demo:" <> id
 
     {:ok, agent} =
@@ -68,18 +85,16 @@ defmodule DemoSpectre.Session do
         consumer: self(),
         identity: %{subject: id, conversation: id},
         stack_runtime: stack_name,
+        services: [router: DemoSpectre.Conversation, generate: DemoSpectre.Conversation],
         namespace: "demo",
-        ledger_server_store: store,
-        checkpoint: {Spectre.Ledger.ServerStore, store, :agent},
+        payload_store: Application.get_env(:demo_spectre, :payload_store),
         gam: [
           # Spectre builds GAM for the identity bound to this UI session.
           # This demo uses a random session identity instead of an account login.
           # Both Skill Servers receive this same connection; no per-Skill Domain.
           domain: domain,
-          # Authority history and coordination checkpoints have matching durability.
-          storage:
-            {:disk, Path.join(Application.fetch_env!(:demo_spectre, :data_root), id <> ".gam")},
-          store: {Spectre.Ledger.ServerStore, store},
+          # Canonical GAM history and namespaced checkpoints share the host Repo.
+          storage: :ledger,
           operations: operations()
         ],
         max_steps: 80
@@ -93,7 +108,6 @@ defmodule DemoSpectre.Session do
        domain: domain,
        owner: owner,
        monitor: monitor,
-       store: store,
        stack: stack,
        agent: agent
      }}
@@ -162,18 +176,20 @@ defmodule DemoSpectre.Session do
     {:noreply, state}
   end
 
+  def handle_info({Server, _child, _event}, state), do: {:noreply, state}
+
   def handle_info({:DOWN, monitor, :process, _, _}, %{monitor: monitor} = state),
     do: {:stop, :normal, state}
 
   def handle_info({:EXIT, pid, reason}, state) do
-    if pid in [state.agent, state.store, state.stack],
+    if pid in [state.agent, state.stack],
       do: {:stop, {:session_component_stopped, reason}, state},
       else: {:noreply, state}
   end
 
   @impl true
   def terminate(_, state) do
-    Enum.each([state.agent, state.store, state.stack], &stop/1)
+    Enum.each([state.agent, state.stack], &stop/1)
     DemoSpectre.Events.forget(state.id)
     :ok
   end
@@ -226,7 +242,7 @@ defmodule DemoSpectre.Session do
 
   @spec operations() :: map()
   defp operations do
-    %{
+    operations = %{
       {{:skill, :outreach}, :kinetic, :send_email} => [
         confirm: true,
         class: "demo.email",
@@ -254,6 +270,8 @@ defmodule DemoSpectre.Session do
         message: "Inviare una notifica nella casella locale?"
       ]
     }
+
+    Map.merge(operations, @mission_operations)
   end
 
   @spec stop(pid()) :: :ok

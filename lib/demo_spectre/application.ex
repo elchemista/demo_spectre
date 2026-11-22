@@ -8,6 +8,7 @@ defmodule DemoSpectre.Application do
   @impl true
   def start(_type, _args) do
     children = [
+      DemoSpectre.Repo,
       DemoSpectreWeb.Telemetry,
       {DNSCluster, query: Application.get_env(:demo_spectre, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: DemoSpectre.PubSub},

@@ -8,7 +8,7 @@ defmodule DemoSpectre.Skills.Knowledge do
       semantic_examples: ["chi abbiamo contattato?"]
     )
 
-    on(:search, regex: ~r/^cerca\s+.+/i, collect_intent: false)
+    on(:search, regex: ~r{^cerca\s+(?!.*https?://).+}i, collect_intent: false)
     on(:reflect, regex: ~r/^rifletti\s+.+/i, collect_intent: false)
     on(:atlas, regex: ~r/^mappa memoria$/i)
     on(:knowledge, regex: ~r/^conoscenze$/i)

@@ -1,309 +1,252 @@
 # Spectre 0.4 Playground
 
-A Phoenix LiveView chat with **one Agent, two reusable Skill GenServers and one
-shared GAM Domain**. No database, no authentication scaffolding and no API key
-required for the default mode. This application lives beside the Spectre
-repositories; it is not part of the core package.
+A Phoenix LiveView chat with one AgentServer, two independent Skill GenServers
+and one shared GAM Domain. PostgreSQL/Ecto stores the authority history, Domain
+records and Server checkpoints. The default model is deterministic and needs no
+API key.
 
-![Spectre Playground chat showing Skill conversations, consent requests, installed tools and the shared GAM Domain](docs/screenshots/showcase.png)
-
-Two independent Skills, separate email and memory consent, nine installed
-packages, and one shared GAM Domain.
-
-**The demo is already on the automatic GAM architecture.** `AgentServer`,
-Research's `OutreachServer` and `KnowledgeServer` are separate processes sharing
-the root's existing GAM connection, one Domain and one authority ledger. Each
-owns its state, workers, streams, pending intentions and checkpoint. Session
-startup configures GAM once; there is no application Host or per-Skill bootstrap.
-
-Both root operation permissions and each mount's `governed:` references apply.
-Every proposal records its Skill provenance. Confirming Research's email cannot
-approve Knowledge's note or the separate memory-save request. Timers record
-lifecycle changes in the shared Domain without erasing Duties. See the
-[source walkthrough and parallel-Skill exercise](docs/SHARED_GAM.md).
+![The chat, Skill confirmations and shared GAM inspector](docs/screenshots/showcase.png)
 
 ## Run
 
-Clone this repository on its own. Core and all nine packages are fetched from
-**exact Git commits** in [spectre.lock.exs](spectre.lock.exs); [mix.lock](mix.lock)
-pins their transitive dependencies. No sibling checkout or API key is required.
-
-Use Elixir 1.19 or newer, OTP 28 or newer, Node 22, Rust 1.91 or newer,
-and a C build toolchain with OpenSSL development headers and pkg-config.
-Kinetic's Ortex dependency compiles a Rust NIF even in deterministic mode.
-The first build also downloads native dependencies, including ONNX Runtime.
-Vettore normally uses its published native library; `VETTORE_BUILD=1` also
-builds Vettore locally, as CI does. No database is needed.
+Requirements: Elixir 1.19+, OTP 28+, Node 22, PostgreSQL 17+, Rust 1.91+ and a C
+build toolchain with OpenSSL headers and pkg-config. Native dependencies are
+built even with the deterministic model.
 
 ```sh
-git clone https://github.com/elchemista/demo_spectre.git
-cd demo_spectre
-mix local.hex --force
-mix local.rebar --force
-elixir scripts/check_spectre_pins.exs
+docker compose up -d db
 mix setup
-# Linux x86_64: installs the checksum-pinned Lightpanda 1.0.4 artifact.
+export LIGHTPANDA_INSTALL_DIR="$HOME/.local/share/demo-spectre/browser-1.0.4"
 bash scripts/install_browser.sh
+export LIGHTPANDA_PATH="$LIGHTPANDA_INSTALL_DIR/lightpanda"
 mix phx.server
 ```
 
-On another platform, install a supported Lightpanda using the
-[Lens browser guide](https://github.com/elchemista/spectre_lens/blob/feature/stack-tools-0.4/docs/STANDALONE.md)
-and set `LIGHTPANDA_PATH` to its executable. The pinned Linux installer and CI
-use the same browser release; an existing binary is not silently replaced.
+Open **http://localhost:4000**. Compose exposes PostgreSQL on loopback port
+**5433** and retains its data in a named volume. `mix setup` fetches dependencies,
+creates/migrates the development database and builds assets.
 
-Open **http://localhost:4000**. `PORT` overrides the development port; generated
-fixture links follow it. Tests use their own port, 4002.
+The browser installer verifies the pinned Lightpanda 1.0.4 Linux x86_64 artifact.
+The dedicated directory keeps an existing browser installation untouched;
+`LIGHTPANDA_PATH` makes the selected executable explicit. On another platform, follow the [Lens browser guide](https://github.com/elchemista/spectre_lens/blob/main/docs/STANDALONE.md)
+and set `LIGHTPANDA_PATH` to the executable. `PORT` changes the web port; local
+fixture links follow it. Tests use port 4002.
 
-For development across sibling repositories only, explicitly set
-`SPECTRE_LOCAL_DEPS=1` for Mix commands:
+### Source dependencies
 
-```sh
-# demo_spectre sits beside spectre, spectre_kinetic, ..., spectre_lab.
-SPECTRE_LOCAL_DEPS=1 mix setup
-SPECTRE_LOCAL_DEPS=1 mix test
-SPECTRE_LOCAL_DEPS=1 mix phx.server
-```
+[`spectre.lock.exs`](spectre.lock.exs) pins the core and nine packages to exact
+Git commits; [`mix.lock`](mix.lock) locks their dependency graph. Public-source
+builds use those commits by default.
 
-Local mode intentionally uses the working trees and is not the reproducible
-release build. Keep the committed pins and lockfile intact. Maintainers update
-pins **after committing all ten repositories** with
-`elixir scripts/update_spectre_pins.exs ../`, then publish those commits and run
-the [clean-clone CI workflow](.github/workflows/verify.yml). The check script
-validates pin consistency; fetching/building from a clean clone verifies that
-GitHub actually contains the commits and that the complete demo works.
+For development, place the repositories beside this checkout and set
+`SPECTRE_LOCAL_DEPS=1` before Mix commands. That explicit opt-in uses the sibling
+working trees and resolves them in an untracked `mix.local.lock`. Maintainers refresh both
+lockfiles after the coordinated commits and verify them with the
+[clean-source workflow](.github/workflows/verify.yml).
 
-## Try the showcase
+## Website mission with Directive 0.2.0
 
-1. **Apri sito di esempio** visits the local Atelier website in real Lightpanda.
-   Research recalls memory, initializes a Directive, selects the Prism model,
-   reads the page with Lens and streams the model's draft.
-2. The model's consolidated Action Language enters **Kinetic**. Its proposal
-   goes through GAM; no mail action runs while it is merely a preview.
-3. Inspect the exact recipient and body, then **Confermo** or **Annulla**.
-   A successful send appears in **Casella**. The mail transport is local only.
-4. Saving the result in **Mnemonic** requires a **second confirmation**. Read it
-   back with **Memoria**, which runs in the independent Knowledge Skill. Opening
-   the same link again checks that saved memory and proposes no new email.
-   For other notes, use `memoria BETA-nuova` or other words from the saved note.
-   The default button searches contact-related terms; it is not a full memory
-   inventory and an empty recall does not mean that nothing was saved.
-5. While Research is waiting, run **Diagnostica**, **Salva nota** or root `status`.
-   The process identities are visible under **Identità e processi**. A native
-   OTP message can also be sent to Knowledge's `handle_info`.
-6. **Sospendi** sends a different topic to Research and schedules closure after
-   30 seconds. **Riprendi** before expiry shows a fresh presentation. A previous
-   confirmation button cannot approve a newer revision.
-7. **Notifica Beam** proposes a local Beam delivery with its own consent.
-8. **Prova una pagina senza email** covers the no-contact path without proposing
-   a send. The inspector's tool badges light up as results return.
-
-The chat target selector chooses root, Research or Knowledge. Untargeted “yes”
-never guesses which Skill to approve. Use the consent card's exact controls.
-
-## Memory, semantic cache and the hello action
-
-- **Esplora la memoria** accepts a query and an explicit operation: flat search,
-  context recall or reflection with sources. Search results appear under
-  **Memoria**, with source and identifier. **Dimentica…** presents the selected
-  text and requires a fresh GAM confirmation; it hides that record, not every
-  derived entity. **Mappa** inspects the graph.
-- `impara Rilascio - Esegui i test` proposes reusable knowledge, separately from
-  a note. Confirm it, then open **Conoscenze**. Learning requires its own binding.
-- **Hello + consenso** calls the model. Its completed `<al>LOG HELLO ...</al>`
-  goes through Kinetic and GAM. Only **Confermo** invokes the real Logger action
-  (`[demo.kinetic] hello`); **Log** shows the corresponding admitted receipt.
-- **Prova parafrasi** sends “come procede il lavoro?”. The inspector reports the
-  actual vector-cache strategy. “mostrami lo stato” is an exact dataset hit;
-  “quali altri ricordi conosci?” delegates to the Memory Skill through vector
-  lookup. Unknown text falls back; explicit regex commands keep precedence.
-
-The intent encoder is deliberately deterministic. **Vettore quantized retrieval
-and cosine ranking are real**, but this is not a neural semantic-quality test.
-IntentDataset stores labeled examples; only rows with compatible embeddings
-enter its vector projection. It is distinct from Mnemonic's user memory. The
-public sample dataset is shared and immutable in this demo; automatic collection
-is disabled so private chat text does not enter a shared training dataset.
-
-Regenerate the vector artifact from reviewed source examples with:
+Use the sibling checkouts of Spectre `0.4.1` and Directive `0.2.0`. After
+setting up PostgreSQL and Lightpanda as above, run the demo in development.
 
 ```sh
-mix spectre.intent_dataset.embed DemoSpectre.Agent priv/intents/source.jsonl priv/intents/prepared.jsonl
+export SPECTRE_LOCAL_DEPS=1
+test -f mix.local.lock || cp mix.lock mix.local.lock
+mix setup
+mix phx.server
 ```
 
-This prepares embeddings, not a classifier model. The core suite separately
-checks online collection, verification, editing/re-embedding, incompatible model
-profiles and classifier-training companion artifacts.
+1. Open the demo and select **Missione · salva bozza** or **Missione · salva e invia**.
+2. Directive opens the page with Lens, reads it and selects the observed
+   contact. The proposed draft goes through Kinetic's `SEND EMAIL` vocabulary.
+3. Approve the save card to write the draft to the private `data/drafts` directory.
+   Find its recipient, subject and body under **Casella**.
+4. In send mode, the Activity uses the saved recipient, subject and body to
+   prepare a separate GAM delivery request. After approval, the message appears
+   in [the dev mailbox](http://localhost:4000/dev/mailbox) through Swoosh's local
+   adapter. The Activity reports delivery after GAM records the outcome.
 
-## Architecture and source map
+With [OpenRouter enabled](#optional-openrouter), write a request as you would
+to an assistant. For example, `https://elchemista.com/en cerca e crea una bozza`
+or `Trova un contatto su https://elchemista.com/en e prepara una mail per chiedere una call`.
+The Root answers ordinary chat using recent turns from the same session. You can
+mention a site in one message, then ask `Puoi cercare un contatto su quel sito e
+preparare una bozza?` in the next. The LLM router identifies the mission intent,
+and Spectre uses the URL you supplied. If the site is unclear, the Root asks
+for a single link. GAM asks before saving or delivering.
+The demo also supports the offline commands `missione bozza URL` and
+`missione invia URL`. Lens uses a dedicated
+public browser for these URLs and allows the local fixture pages through the
+demo's existing fixture browser. The Root can answer `status` or route to a
+Skill while a mission is waiting. A page without a unique
+contact produces an analysis with no draft to approve. The default model runs
+without credentials and the mailbox stays inside the development app.
 
-```text
-LiveView (rendering and explicit user input)
-└── Session (local UI identity, Stack resources and event relay)
-    ├── Ledger coordination store
-    └── Agent Server.Runtime
-        ├── managed GAM boundary / Domain / authority ledger
-        └── Skill supervisor
-            ├── OutreachServer / Research
-            └── KnowledgeServer / Memory and diagnostics
+## Try it
 
-All governed Skill operations → standard Server.GAM integration
-                             → shared Domain → registered effect adapter
-Session-owned Stack.Runtime → browser pool and Mnemonic engine
+1. **Apri sito di esempio** visits a local website through real Lightpanda.
+   Research uses Lens, Directive and Prism, then streams a deterministic draft.
+2. Kinetic parses the completed Action Language and proposes an email through
+   GAM. Inspect the exact recipient and body, then choose **Confermo** or
+   **Annulla**. The local mailbox appears under **Casella**; no SMTP is configured.
+3. Saving the result in Mnemonic needs a separate confirmation. **Memoria**
+   recalls it through the independent Knowledge Skill. Opening the same link
+   again recalls the saved result and proposes no new email.
+4. Leave Research's confirmation pending and choose **Salva nota**,
+   **Diagnostica** or root `status`. Knowledge and root continue independently.
+   **Identità e processi** shows the separate PIDs and shared Domain.
+5. **Sospendi** schedules closure after 30 seconds. **Riprendi** creates a fresh
+   Presentation; an older confirmation cannot approve the new revision.
+6. **Notifica Beam**, **Hello + consenso** and **Prova una pagina senza email**
+   exercise local delivery, the Logger action and the no-contact path.
+
+Use the exact controls on a consent card. An untargeted “yes” never guesses
+which Skill or request to approve. Email, memory save, learning and forgetting
+have independent confirmations. Rendering a card is not consent.
+
+**Esplora la memoria** offers search, recall and reflection with sources;
+**Mappa** inspects the graph. `impara Rilascio - Esegui i test` proposes reusable
+knowledge. **Dimentica…** hides the selected record after confirmation; it does
+not erase all derived entities. The default **Memoria** button searches
+contact-related terms rather than listing every saved note.
+
+**Prova parafrasi** exercises real Vettore retrieval with a deterministic intent
+encoder. The reviewed public IntentDataset is separate from private Mnemonic
+memory; automatic collection of chat text is disabled.
+
+## Shared GAM
+
+![Spectre 0.4 Playground: Shared GAM](docs/assets/readme-architecture.svg)
+
+[Diagram source](docs/assets/readme-architecture.mmd).
+
+Session configures GAM once with `storage: :ledger`. Each Server owns its
+callbacks, workers, pending intentions and separately scoped checkpoint. Root
+operation permissions and each mount's `governed:` references both apply;
+installing a tool or mounting a Skill grants no additional authority.
+
+The [source walkthrough](docs/SHARED_GAM.md) explains the callbacks, presentation
+correlation and parallel-Skill exercise. The inspector reads paginated,
+payload-free GAM diagnostics and retains at most 200 displayed records. It
+reacts to change notifications rather than polling the complete ledger.
+
+External approval by a second independent AgentServer is described in the
+[core guide](https://github.com/elchemista/spectre/blob/main/docs/EXTERNAL_APPROVALS.md),
+including a transport without Pulse. This demo uses local UI consent and does
+not implement a personal approver chat.
+
+## PostgreSQL and history
+
+One supervised `DemoSpectre.Repo` serves all sessions. Domain and checkpoint
+identities are scoped automatically, so simultaneous sessions do not share a
+literal checkpoint key.
+
+| Tables | Purpose |
+| --- | --- |
+| `spectre_gam_heads`, `spectre_gam_batches` | Canonical append-only GAM history |
+| `spectre_gam_projection_heads`, `spectre_gam_projection_rows` | Current Domain records, recoverable from verified history |
+| `spectre_server_store` | Mutable coordination records and Server checkpoints |
+
+Run `mix ecto.migrate` before starting an upgraded application. Startup performs
+no migrations or history deletion. With the Ledger-backed Domain store, command
+processing loads historical dependencies as needed and releases them afterward;
+archive queries can be paged from the database.
+
+Development defaults are `postgres:postgres` at `localhost:5433`, database
+`demo_spectre_dev`. Tests use the separate `demo_spectre_test` database, with an
+ordinary connection pool so independent workers make real commits. `mix test`
+and `mix precommit` create/migrate that test database and retain its histories.
+
+Use `PGHOST`, `PGPORT`, `PGUSER` and `PGPASSWORD` for another local server. An
+absolute `PGHOST` selects a Unix socket directory. `DATABASE_URL` overrides the
+application connection and is required in production; `TEST_DATABASE_URL` is the
+separate test override.
+
+From `iex -S mix phx.server`:
+
+```elixir
+import Ecto.Query
+alias DemoSpectre.{History, Repo}
+
+Repo.all(from h in "spectre_gam_heads", order_by: [desc: h.revision],
+  limit: 5, select: %{domain: h.domain_ref, revision: h.revision})
+
+domain = "demo:..." # choose an actual returned Domain
+{:ok, head} = History.head(domain)
+page = History.batches(domain, 0, 5)
+{:ok, entry_count} = History.verify(domain)
+{:ok, metadata} = History.record(domain, :domain, :metadata)
+{:ok, records, cursor} = History.records(domain, :acts, limit: 5)
+# If cursor is non-nil, request the next page:
+# History.records(domain, :acts, limit: 5, after: cursor)
 ```
 
-`Session` configures `gam: [storage: {:disk, path}, operations: ...]`. The authority ledger and coordination checkpoints are both
-written locally to disk. Spectre provides the Domain bootstrap, typed proposals,
-presentations, ingress and executor. There is **no application Host module**.
-`handle_action/2` in the Skill Server contains only business checks: the recipient
-must match the contact observed with Lens, and forgetting a record requires a
-result actually returned by search. `Contacts` reads structured `mailto:` links
-and semantic page text, preserves source URL and observation provenance, and
-stops before generation if distinct contacts are ambiguous. A model cannot
-replace that observed recipient; GAM binds the provenance to the presentation. Unchanged callbacks use the framework defaults.
+These trusted administrative reads also work after the Session stops.
+`batches/3` returns at most 100 metadata rows with an exclusive revision cursor.
+`record/3` and `records/3` return typed Domain records, which may contain private
+operation data; they are not browser endpoints. `verify/1` verifies history one
+atomic batch at a time and loads only trusted installed schemas.
 
-The children receive the existing integration automatically, not fresh Domains
-or new grants. Their own checkpoint keys store local continuations; the GAM
-history is shared. Cognition and workers may proceed in parallel, while the
-kernel orders admission under the same laws. **Identità e processi** displays
-the distinct PIDs under one Domain; **Registro GAM** is their common authority
-projection, including Skill invocation Evidence.
+### Optional private payload storage
 
-The standard path remains customizable. A Server can implement `handle_pending`
-and native OTP callbacks or override one operation without constructing GAM
-records. There is one automatic GAM integration in every environment; callbacks
-can restrict business requests but cannot replace admission or manufacture
-consent. See the [responsibility boundaries](../spectre/docs/MANAGED_GAM.md).
+By default, application payloads use the ordinary configured storage. To keep
+that content outside GAM, Domain projection and coordination tables, configure
+an application adapter before opening a Session:
 
-Read declarations before implementations:
+```elixir
+Application.put_env(:demo_spectre, :payload_store,
+  {DemoSpectre.Payloads, directory: "/private/demo-payloads"})
+```
 
-| File | Responsibility |
+The example writes private local files and returns random object IDs. It does
+not encrypt them. Replace `put/3` and `fetch/3` with your encryption, object store
+or database policy; Spectre imposes no digest or ID format. Existing inline
+history is not migrated by changing this setting. External content retention
+and backups belong to the application.
+
+Callbacks run in workers outside the Server/Domain process. Checkpoint writes
+still form an ordered durability barrier for that Server, with a 30-second
+payload timeout by default. An adapter failure does not fall back to saving
+private content inline. Trusted code can resolve a protected checkpoint with
+`Spectre.Server.Checkpoint.decode_snapshot(bytes, payload_store: config)`.
+
+## Package coverage
+
+| Package | Exercised behavior |
 | --- | --- |
-| [ai.ex](lib/demo_spectre/ai.ex) | Installs all nine libraries; package descriptors generate helpers |
-| [agent.ex](lib/demo_spectre/agent.ex) | Root flows and scoped Skill mounts with operation allowlists |
-| [skills/outreach.ex](lib/demo_spectre/skills/outreach.ex) | Reusable URL/status/resume routes |
-| [skills/knowledge.ex](lib/demo_spectre/skills/knowledge.ex) | Memory, diagnostics and notification routes |
-| [skills/outreach_server.ex](lib/demo_spectre/skills/outreach_server.ex) | Lens → model → Kinetic → consent → local email → memory consent |
-| [skills/knowledge_server.ex](lib/demo_spectre/skills/knowledge_server.ex) | Independent callbacks using the same Stack helpers |
-| [contacts.ex](lib/demo_spectre/contacts.ex) | Structured observed contacts, provenance and explicit ambiguity |
-| [knowledge/](lib/demo_spectre/knowledge) | Plain memory formatting and diagnostic/notification presentation modules |
-| [pending.ex](lib/demo_spectre/pending.ex) | Ordinary Elixir policy: confirm/reject/suspend and audited timer |
-| [session.ex](lib/demo_spectre/session.ex) | Session lifecycle, child resources and event relay |
-| [chat_live.ex](lib/demo_spectre_web/live/chat_live.ex) | LiveView chat, consent correlation and read-only GAM projection |
+| Lens | Real browser extraction and tab cleanup against local fixtures |
+| Kinetic | Real Action Language parsing, planning and governed proposals |
+| Mnemonic | Save, learn, search, recall, reflection, graph and forget |
+| Prism / Directive | Model selection and a native website mission with scoped tools and consent |
+| Beam | Local notification admission and receipt |
+| Pulse | Protocol inspection; no remote transport configured |
+| Ledger / Lab | PostgreSQL history/checkpoints and bounded diagnostics |
 
-The show executor waits for a browser hook acknowledgement before reporting a
-successful presentation. That acknowledgement is **not approval**. Approval is
-a structured decision pinned to the authenticated UI owner, Skill, pending ID,
-presentation reference and revision. A browser click is not converted into a
-synthetic chat message. The kernel
-still validates the bound consent Evidence. See the
-[GAM manifesto](https://spectre.guide/en/governed-act-model) and
-[Skill guide](../spectre/docs/SKILLS.md).
-
-## What is real, what is deterministic
-
-| Capability | Demo behavior |
-| --- | --- |
-| Lens | Real Lightpanda runtime, local HTTP fixture, browser extraction and tab cleanup |
-| Model | Deterministic AL generator and pull stream through Spectre's normal streaming boundary |
-| Kinetic | Real parsing/planning of the completed model output; scoped proposals |
-| GAM | Real Domain, typed surface, mandate, authenticated ingress, admission and ledger |
-| Mnemonic | Real local engine; isolated search/recall/reflection/graph, consented save/learn/forget |
-| IntentDataset | Real exact/vector routing; reviewed vectors, deterministic encoder |
-| Prism / Directive | Real selection and task construction |
-| Beam | Real helper/admission path; transport writes only a local receipt |
-| Pulse | Real protocol inspection; no remote agent transport is configured |
-| Ledger / Lab | Real checkpoint lookup, durable coordination store and canonical validation |
-
-This demonstrates representative operations in all nine packages, not every
-capability or external provider. The activity panel is an application trace;
-**Registro GAM** uses `Spectre.Server.gam_inspect/2`: a payload-free, paginated
-projection of recorded authority facts. `Spectre.Lab.inspect/3` supplies the
-**Diagnostica operativa** checkpoint metadata. Session subscribes to runtime and
-GAM changes; the LiveView coalesces notifications instead of polling the full
-ledger. **Carica altri record** advances a cursor pinned to the current revision;
-a changed revision restarts the page. The inspector keeps at most 200 displayed
-records. Counts refer to the entire projection, not only visible rows.
-Presentations still arrive separately for explicit consent; the diagnostic API
-does not expose their payloads, private assigns, prompts, or tool arguments.
-The UI never receives a Scope or submission credential.
-See the [updated inspector screenshot](docs/screenshots/desktop.png).
-A temporary diagnostic outage keeps the last view and offers **Riprova**; it does
-not disconnect the chat or stop its Agent. Actual Session termination is detected
-separately through the process monitor.
-No SMTP service is configured and no message leaves the local demo.
-
-Knowledge deliberately mounts memory, diagnostics and notifications together to
-show all nine tools in two actors. Its ordinary `Knowledge.Memory` and
-`Knowledge.Diagnostics` modules separate presentation responsibilities; tool
-orchestration stays in the Server and the same GAM loop. An application with
-independent authorization/lifecycle boundaries can mount separate Skills. An
-unknown successful continuation is reported as a diagnostic and never retried.
+The deterministic model exercises the normal streaming boundary. It is a
+repeatable integration fixture, not a model-quality or neural-embedding benchmark.
 
 ## Optional OpenRouter
 
-Set these in the shell environment before restarting, without putting keys in
-source or the chat:
+Set `DEMO_MODEL=openrouter`, `OPENROUTER_MODEL` and `OPENROUTER_API_KEY` securely
+in the environment, then restart. A key alone does not enable remote calls.
+The optional adapter uses Req for routing and generation. It sends the current
+message and up to five recent chat turns for natural language routing and
+replies. Regex commands and exact dataset matches stay available. The offline
+demo exercises vector similarity with its fixture encoder. During generation,
+the adapter can also send page excerpts and recalled session memory.
+Unset `DEMO_MODEL` to restore the offline demo and its deterministic streaming.
 
-```sh
-export DEMO_MODEL=openrouter
-export OPENROUTER_MODEL='provider/model-you-want-to-test'
-# Set OPENROUTER_API_KEY securely in your environment.
-mix phx.server
-```
+## Verification and boundaries
 
-The explicit `DEMO_MODEL` flag enables the remote call; a key alone does not.
-The adapter uses [OpenRouter Chat Completions](https://openrouter.ai/docs/api_reference/overview)
-with `Req`. It sends the rendered prompt, including the observed fixture page
-and recalled session memory. This optional path is **non-streaming**; streaming
-is exercised by the deterministic provider. The rest of the Kinetic/GAM loop is
-unchanged and the Skill Server checks the recipient against the observed contact.
-Credentials and live model output must be verified separately with your chosen
-provider. Return to the default by unsetting `DEMO_MODEL`.
+Run `mix precommit`, then the Chromium suite against the running development
+server. See [the verification guide](docs/VERIFICATION.md) for commands, database
+checks and the [CI workflow](.github/workflows/verify.yml).
 
-## Verification
+Each browser connection creates a fresh identity, Domain and Server tree.
+Closing it stops that tree but preserves PostgreSQL history and local Mnemonic
+files under ignored `data/`. Reloading creates a new session; reconnecting an old
+account/session is not implemented. The showcase has no account authentication.
+All deliveries stay in the local development mailbox.
 
-```sh
-mix precommit
-# With the deterministic development server running on port 4000:
-npm ci
-npx playwright install chromium ffmpeg
-npm run test:browser
-```
-
-The session tests visit real HTTP fixtures with Lens/Lightpanda and exercise the
-model/Skill/tool/GAM loop. The local ExUnit endpoint uses port 4002. The browser
-suite drives the actual LiveView with Chromium, including real JavaScript hooks,
-WebSocket reconnection, deliberately malformed client events and lost rendering
-acknowledgements. The 30-second expiry boundaries run in real time.
-
-Playwright uses `/usr/bin/chromium` when available, otherwise its downloaded
-browser. `CHROMIUM_PATH` overrides the executable and `DEMO_URL` overrides the
-app URL. Tests create their own disposable chat sessions. Keep `DEMO_MODEL`
-unset: they expect the deterministic model and local fixtures, never real email.
-The HTML report is in `playwright-report/`; failure traces, video and screenshots
-are in `test-results/`. These generated directories are ignored by Git.
-
-See [verification results](docs/VERIFICATION.md) for the tested paths and the
-runtime regressions found by the showcase.
-
-## Showcase boundaries
-
-Every connected chat owns a fresh session, Domain and Agent/Skill tree. Closing
-or reloading it ends that tree and starts a new session. Automatic GAM writes its
-authority ledger and command journal to session-specific disk storage. It acts
-on behalf of the configured session identity, with Agent/Skill invocation
-provenance recorded separately. This demo uses random session identities rather
-than account login. GAM records, coordination checkpoints and Mnemonic files under
-`data/` are retained and ignored by Git. A new connection receives a new identity
-and does not silently reattach an old session. Disconnecting the UI does not erase
-its authority history or unresolved Duties.
-
-Only local fixture URLs are enabled. Real site browsing, external email, remote
-Pulse transports, semantic model training and reconnecting existing sessions
-need application configuration and separate validation. They do not need a
-different GAM mode or an application Host. The regex router is intentional for
-repeatability; core 0.4 retains the other recognition strategies.
-
-The [Opus 5.5 review resolution](docs/reviews/RESOLUTION.md) records the independent
-review, corrected failure cases and remaining diagnostic coverage limits.
+The [Spectre blog](https://spectre.guide) contains articles and the
+[GAM manifesto](https://spectre.guide/en/governed-act-model).

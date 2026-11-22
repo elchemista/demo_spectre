@@ -58,6 +58,9 @@ defmodule DemoSpectreWeb.ChatLiveTest do
     await(fn -> has_element?(view, "#messages .from-agent", "Agente disponibile") end)
   end
 
+  # Nine complete consent workflows plus archive pages use actual PostgreSQL
+  # commits. Allow their combined runtime; each UI readiness check stays bounded.
+  @tag timeout: 120_000
   test "GAM diagnostics load bounded pages and reset when the revision changes", %{conn: conn} do
     {:ok, view, _} = live(conn, "/")
 
@@ -78,8 +81,18 @@ defmodule DemoSpectreWeb.ChatLiveTest do
       render_hook(view, "presented", %{"ref" => ref})
       await(fn -> has_element?(view, "#pending-requests [data-status=foreground]") end)
       view |> element("#pending-requests button[phx-value-answer=annulla]") |> render_click()
-      await(fn -> not has_element?(view, "#pending-requests [data-status=foreground]") end)
+      # Card removal precedes the Skill's terminal response.
+      await(fn ->
+        count(view, "#messages .from-knowledge .message-body") == index and
+          not has_element?(view, "#pending-requests [data-status=foreground]")
+      end)
     end
+
+    # Paging is revision-fenced. Wait for the coalesced inspector refresh to
+    # reach the committed head; an older cursor correctly resets to page one.
+    domain = :sys.get_state(view.pid).socket.assigns.domain
+    assert {:ok, %{revision: revision}} = DemoSpectre.History.head(domain)
+    await(fn -> :sys.get_state(view.pid).socket.assigns.last_revision == revision end)
 
     view |> element("#tab-gam") |> render_click()
     await(fn -> has_element?(view, "#more-gam-records") end)
