@@ -88,7 +88,10 @@ defmodule DemoSpectre.Skills.OutreachServer do
     do: prism(ctx, %{purpose: :response_generation}, on_result: :selected)
 
   defp next(:selected, {:selected, _}, ctx),
-    do: mnemonic(ctx, {:recall, "contattato " <> ctx.assigns.url}, on_result: :memory)
+    do:
+      call_tool(ctx, {:mnemonic, :recall}, %{cue: "contattato " <> ctx.assigns.url},
+        on_result: :memory
+      )
 
   defp next(:memory, {:ok, memories}, ctx) do
     contacted? =
@@ -103,15 +106,23 @@ defmodule DemoSpectre.Skills.OutreachServer do
         "Questo sito risulta già contattato nella memoria della sessione. Nessuna nuova email proposta."
       )
     else
-      ctx |> assign(:memories, memories) |> lens({:open, ctx.assigns.url}, on_result: :opened)
+      ctx
+      |> assign(:memories, memories)
+      |> call_tool({:lens, :open}, %{url: ctx.assigns.url}, on_result: :opened)
     end
   end
 
   defp next(:opened, {:ok, tab}, ctx),
-    do: ctx |> assign(:tab, tab) |> lens({:look, tab}, on_result: :looked)
+    do:
+      ctx
+      |> assign(:tab, tab)
+      |> call_tool({:lens, :look}, %{target: %{tab: tab}}, on_result: :looked)
 
   defp next(:looked, {:ok, page}, ctx),
-    do: ctx |> assign(:page, page) |> lens({:close, ctx.assigns.tab}, on_result: :closed)
+    do:
+      ctx
+      |> assign(:page, page)
+      |> call_tool({:lens, :close}, %{tab: ctx.assigns.tab}, on_result: :closed)
 
   defp next(:closed, {:ok, _}, ctx) do
     ctx = assign(ctx, :tab, nil)
@@ -170,9 +181,12 @@ defmodule DemoSpectre.Skills.OutreachServer do
     |> respond(
       "Email accettata nella casella locale. Ora ti chiedo separatamente se ricordare il risultato."
     )
-    |> mnemonic(
-      {:remember,
-       "Contattato #{ctx.assigns.email} dal sito #{ctx.assigns.url}. Email nella casella locale."},
+    |> call_tool(
+      {:mnemonic, :remember},
+      %{
+        observation:
+          "Contattato #{ctx.assigns.email} dal sito #{ctx.assigns.url}. Email nella casella locale."
+      },
       on_result: :saved
     )
   end
@@ -196,7 +210,7 @@ defmodule DemoSpectre.Skills.OutreachServer do
   defp next(tag, result, ctx) do
     ctx =
       if tab = ctx.assigns[:tab] do
-        ctx |> assign(:tab, nil) |> lens({:close, tab}, on_result: :cleanup)
+        ctx |> assign(:tab, nil) |> call_tool({:lens, :close}, %{tab: tab}, on_result: :cleanup)
       else
         ctx
       end

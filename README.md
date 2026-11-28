@@ -38,33 +38,52 @@ fixture links follow it. Tests use port 4002.
 Git commits; [`mix.lock`](mix.lock) locks their dependency graph. Public-source
 builds use those commits by default.
 
-For development, place the repositories beside this checkout and set
-`SPECTRE_LOCAL_DEPS=1` before Mix commands. That explicit opt-in uses the sibling
-working trees and resolves them in an untracked `mix.local.lock`. Maintainers refresh both
-lockfiles after the coordinated commits and verify them with the
-[clean-source workflow](.github/workflows/verify.yml).
+Development and test builds use sibling working trees when the core and all nine
+packages are present. Mix resolves them in the untracked `mix.local.lock`.
+Set `SPECTRE_LOCAL_DEPS=1` to require sibling paths or `SPECTRE_LOCAL_DEPS=0` to
+use the committed revisions. Production uses the committed revisions by default.
 
 ## Website mission with Directive 0.2.0
 
-Use the sibling checkouts of Spectre `0.4.1` and Directive `0.2.0`. After
-setting up PostgreSQL and Lightpanda as above, run the demo in development.
+The committed source pins load Spectre `0.4.2`, ExGAM `0.1.0` and Directive `0.2.0`.
+After setting up PostgreSQL and Lightpanda as above, run the demo in development.
 
 ```sh
-export SPECTRE_LOCAL_DEPS=1
-test -f mix.local.lock || cp mix.lock mix.local.lock
 mix setup
 mix phx.server
 ```
 
+If using the sibling checkout mode, restart Phoenix after updating Core or
+Directive so the running VM loads the new dependency code.
+
 1. Open the demo and select **Missione · salva bozza** or **Missione · salva e invia**.
 2. Directive opens the page with Lens, reads it and selects the observed
-   contact. The proposed draft goes through Kinetic's `SEND EMAIL` vocabulary.
+   contact. It proposes `save_draft` using the email the model prepared.
 3. Approve the save card to write the draft to the private `data/drafts` directory.
    Find its recipient, subject and body under **Casella**.
 4. In send mode, the Activity uses the saved recipient, subject and body to
    prepare a separate GAM delivery request. After approval, the message appears
    in [the dev mailbox](http://localhost:4000/dev/mailbox) through Swoosh's local
    adapter. The Activity reports delivery after GAM records the outcome.
+
+The demo uses Directive's `handle_invocation/3` for the transition from saving
+to sending. The application draft table stores the draft reference, session,
+Activity binding and whether a delivery attempt has started. The draft store
+keeps contact and message bytes in private files. The send executor checks the
+same saved content again after GAM admission and claims delivery atomically
+before calling Swoosh.
+
+If an Activity stops between the two approvals, find the draft reference in
+**Casella** and type `riprendi invio DRAFT_REF` in the same session. A new
+Activity loads the saved draft and asks for approval again. Recovery holds the
+PostgreSQL ledger head lock through the change of Activity binding. If GAM has
+already admitted an earlier delivery, check its outcome in GAM and the
+development mailbox before taking further action.
+
+A revision of a running mission can replace a draft whose send has yet to be
+admitted. This opens a fresh save request. When delivery was already admitted,
+the Activity observes the original outcome and reports it. The host can submit
+this control through `DemoSpectre.Session.revise_activity/3`.
 
 With [OpenRouter enabled](#optional-openrouter), write a request as you would
 to an assistant. For example, `https://elchemista.com/en cerca e crea una bozza`
@@ -120,8 +139,10 @@ memory; automatic collection of chat text is disabled.
 
 [Diagram source](docs/assets/readme-architecture.mmd).
 
-Session configures GAM once with `storage: :ledger`. Each Server owns its
-callbacks, workers, pending intentions and separately scoped checkpoint. Root
+Spectre starts one ExGAM Domain for the session with `storage: :ledger`.
+**Identità e processi** in the inspector shows the Domain ID and installed
+ExGAM version. Each Server owns its callbacks, workers, pending intentions and
+separately scoped checkpoint. Root
 operation permissions and each mount's `governed:` references both apply;
 installing a tool or mounting a Skill grants no additional authority.
 
@@ -186,6 +207,8 @@ These trusted administrative reads also work after the Session stops.
 `record/3` and `records/3` return typed Domain records, which may contain private
 operation data; they are not browser endpoints. `verify/1` verifies history one
 atomic batch at a time and loads only trusted installed schemas.
+The same queries read archived sessions created before ExGAM. Spectre.GAM.Projection decodes
+their stored projection rows without rewriting the database.
 
 ### Optional private payload storage
 

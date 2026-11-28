@@ -10,7 +10,7 @@ test('Directive saves a draft and delivers it after separate GAM decisions', asy
   await page.goto('/');
   await expect(page.locator('#visit-site')).toBeEnabled();
   const mission = page.locator('#mission-send');
-  test.skip(await mission.count() === 0, 'Run with SPECTRE_LOCAL_DEPS=1 to enable Directive 0.2.0.');
+  await expect(mission).toBeVisible();
 
   const before = await mailbox(request);
   const consent = page.locator('#pending-requests [data-skill=directive][data-status=foreground]');

@@ -9,6 +9,7 @@ defmodule DemoSpectreWeb.ChatLiveTest do
     assert has_element?(view, "#target-knowledge")
     assert has_element?(view, "#tool-lens")
     assert has_element?(view, "#tool-lab")
+    assert has_element?(view, "#gam-engine", "ExGAM #{Spectre.GAM.engine_version()}")
     view |> form("#chat-form", chat: %{text: "status"}) |> render_submit()
 
     await(fn ->

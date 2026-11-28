@@ -7,7 +7,7 @@ const effects = page => page.locator('#mailbox article');
 async function boot(page) {
   await page.goto('/');
   await expect(page.locator('#visit-site')).toBeEnabled();
-  await expect(messages(page, 'agent')).toContainText(['Benvenuto']);
+  await expect(messages(page, 'agent').first()).toBeVisible();
 }
 
 async function send(page, text, target = 'agent', accepted = true) {
@@ -297,28 +297,28 @@ test('mobile layout keeps controls accessible without horizontal overflow', asyn
 });
 
 test('lost presentation acknowledgements never create consent; late acknowledgements do not revive it', async ({page}) => {
-  let block = true;
-  let dropped = 0;
-  await page.routeWebSocket('**/live/websocket**', ws => {
-    const server = ws.connectToServer();
-    ws.onMessage(message => {
-      let frame;
-      try { frame = JSON.parse(message.toString()); } catch {}
-      if (block && frame?.[3] === 'event' && frame?.[4]?.event === 'presented') dropped++;
-      else server.send(message);
-    });
-    server.onMessage(message => ws.send(message));
+  // Drop the exact outgoing hook event before Phoenix chooses WebSocket or long polling.
+  const probe = await page.evaluateHandle(() => {
+    const socket = window.liveSocket.getSocket();
+    const original = socket.push;
+    const state = {dropped: [], restore: () => { socket.push = original; }};
+    socket.push = function(frame, channel) {
+      if (frame.event === 'event' && frame.payload.event === 'presented') {
+        state.dropped.push(frame.payload.value.ref);
+        return;
+      }
+      return original.call(this, frame, channel);
+    };
+    return state;
   });
-  await page.reload();
-  await expect(page.locator('#visit-site')).toBeEnabled();
   await page.locator('#save-note').click();
   const show = page.locator('[phx-hook=Presentation]').last();
   await expect(show).toBeVisible();
   const ref = await show.getAttribute('data-ref');
-  await expect.poll(() => dropped).toBe(1);
+  await expect.poll(() => probe.evaluate(state => state.dropped)).toEqual([ref]);
   await expect(page.locator('#pending-requests .pending-card')).toHaveCount(0);
   await expect(messages(page, 'knowledge')).toContainText(['Operazione saved'], {timeout:35_000});
-  block = false;
+  await probe.evaluate(state => state.restore());
   await push(page, 'presented', {ref});
   await expect(effects(page)).toHaveCount(0);
   await expect(page.locator('#pending-requests .pending-card')).toHaveCount(0);

@@ -28,9 +28,15 @@ defmodule DemoSpectre.Agent do
     on(:status, regex: ~r/^(status|stato)$/i)
     on(:info, regex: ~r/^(info|aiuto)$/i)
     on(:history, regex: ~r/^(history|cronologia)$/i)
+    on(:consent_help, match_with: [:regex], regex: ~r/\A\s*(?:confermo|annulla)\s*\z/iu)
   end
 
   flow :missions do
+    on(:resume_delivery,
+      match_with: [:regex],
+      regex: ~r/\A\s*riprendi\s+invio\s+[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\s*\z/i
+    )
+
     on(:website,
       match_with: [:regex],
       regex: [

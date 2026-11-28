@@ -1,9 +1,10 @@
 defmodule DemoSpectre.OutreachMission do
   @moduledoc "Starts the website mission and supplies its reproducible development reasoner."
+  alias DemoSpectre.OutreachActivity
   alias Spectre.Server
 
-  @native_directive Code.ensure_loaded?(Spectre.Directive.Activity) and
-                      Code.ensure_loaded?(Spectre.Integration)
+  @native_directive match?({:module, OutreachActivity}, Code.ensure_compiled(OutreachActivity)) and
+                      function_exported?(OutreachActivity, :__spectre_activity__, 0)
 
   @doc "Reports whether the selected dependencies provide native Directive Activities."
   @spec available?() :: boolean()
@@ -16,6 +17,8 @@ defmodule DemoSpectre.OutreachMission do
   if @native_directive do
     alias DemoSpectre.Events
 
+    @delivery_scope [{:website_mission, :send_draft}, {:website_mission, :delivery_status}]
+
     def start(ctx, mode, url, request) do
       tools = %{
         "analyse_site" => {:website_mission, :analyse_site},
@@ -24,7 +27,7 @@ defmodule DemoSpectre.OutreachMission do
 
       send? = mode == "invia"
       scope = Map.values(tools)
-      scope = if send?, do: [{:website_mission, :send_draft} | scope], else: scope
+      scope = if send?, do: @delivery_scope ++ scope, else: scope
 
       Events.publish(ctx.identity.subject, :tool, %{tool: :directive, action: :start_mission})
 
@@ -42,6 +45,14 @@ defmodule DemoSpectre.OutreachMission do
       )
     end
 
+    @doc "Starts a new Activity for an undelivered draft of this session."
+    @spec resume(Server.Context.t(), String.t()) :: Server.Context.t()
+    def resume(ctx, ref) do
+      Server.start_activity(ctx, {:website_mission, :outreach}, %{resume_draft: ref},
+        scope: [{:website_mission, :resume_draft} | @delivery_scope]
+      )
+    end
+
     defp goal do
       "Use context.last_result to decide the next step. " <>
         "When last_result is null, invoke analyse_site once with the exact URL in the mission context. " <>
@@ -50,8 +61,11 @@ defmodule DemoSpectre.OutreachMission do
         "Use the customer's optional request to choose the content of the email."
     end
   else
-    def start(ctx, _mode, _url, _request) do
-      Server.respond(ctx, "Per le missioni Directive avvia la demo con SPECTRE_LOCAL_DEPS=1.")
+    def start(ctx, _mode, _url, _request), do: unavailable(ctx)
+    def resume(ctx, _ref), do: unavailable(ctx)
+
+    defp unavailable(ctx) do
+      Server.respond(ctx, "Per le missioni servono Spectre 0.4.1 e Directive 0.2.0.")
     end
   end
 

@@ -28,6 +28,14 @@ defmodule DemoSpectre.AgentServer do
 
   def handle_flow({:assistant, :info}, _, ctx), do: website_help(ctx)
 
+  def handle_flow({:assistant, :consent_help}, _, ctx),
+    do: respond(ctx, "Usa i pulsanti sulla richiesta GAM che vuoi confermare o annullare.")
+
+  def handle_flow({:missions, :resume_delivery}, %{text: text}, ctx) do
+    Routing.record(ctx)
+    OutreachMission.resume(ctx, text |> String.split() |> List.last() |> String.downcase())
+  end
+
   def handle_flow(
         {:missions, :website},
         %{text: text},

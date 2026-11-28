@@ -26,37 +26,55 @@ defmodule DemoSpectre.Skills.KnowledgeServer do
     DemoSpectre.Routing.record(ctx)
     query = input.text |> String.replace(~r/\Amemoria\s*/i, "") |> String.trim()
     query = if query == "", do: "contattato sito email nota", else: query
-    mnemonic(ctx, {:recall, query}, on_result: :recalled)
+    call_tool(ctx, {:mnemonic, :recall}, %{cue: query}, on_result: :recalled)
   end
 
   # Operation arguments/options belong in the tuple; callback options stay outside.
   def handle_flow({:knowledge, :search}, input, ctx),
-    do: mnemonic(ctx, {:search, strip_command(input.text), limit: 5}, on_result: :searched)
+    do:
+      call_tool(
+        ctx,
+        {:mnemonic, :search},
+        %{cue: strip_command(input.text), options: %{limit: 5}},
+        on_result: :searched
+      )
 
   def handle_flow({:knowledge, :reflect}, input, ctx),
     do:
-      mnemonic(ctx, {:reflect, strip_command(input.text), max_tokens: 1200},
+      call_tool(
+        ctx,
+        {:mnemonic, :reflect},
+        %{cue: strip_command(input.text), options: %{max_tokens: 1200}},
         on_result: :reflected
       )
 
   def handle_flow({:knowledge, :atlas}, _, ctx),
-    do: mnemonic(ctx, {:atlas, max_nodes: 20}, on_result: :atlas)
+    do: call_tool(ctx, {:mnemonic, :atlas}, %{options: %{max_nodes: 20}}, on_result: :atlas)
 
   def handle_flow({:knowledge, :knowledge}, _, ctx),
-    do: mnemonic(ctx, {:knowledge}, on_result: :knowledge)
+    do: call_tool(ctx, {:mnemonic, :knowledge}, %{}, on_result: :knowledge)
 
   def handle_flow({:knowledge, :learn}, input, ctx),
-    do: mnemonic(ctx, {:learn, strip_command(input.text)}, on_result: :learned)
+    do:
+      call_tool(ctx, {:mnemonic, :learn}, %{observation: strip_command(input.text)},
+        on_result: :learned
+      )
 
   def handle_flow({:knowledge, :forget}, input, ctx),
-    do: mnemonic(ctx, {:forget, strip_command(input.text)}, on_result: :forgotten)
+    do:
+      call_tool(ctx, {:mnemonic, :forget}, %{selector: strip_command(input.text)},
+        on_result: :forgotten
+      )
 
   def handle_flow({:knowledge, :log_hello}, _, ctx),
     do: generate(ctx, :hello, on_result: :hello_model)
 
   def handle_flow({:knowledge, :remember}, input, ctx),
     do:
-      mnemonic(ctx, {:remember, Regex.replace(~r/^ricorda\s+/i, input.text, "")},
+      call_tool(
+        ctx,
+        {:mnemonic, :remember},
+        %{observation: Regex.replace(~r/^ricorda\s+/i, input.text, "")},
         on_result: :saved
       )
 

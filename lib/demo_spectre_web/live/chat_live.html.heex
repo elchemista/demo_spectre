@@ -60,24 +60,28 @@
               class="secondary-button"
               phx-click="quick"
               phx-value-command="memory"
+              disabled={is_nil(@session)}
             >Memoria</.button>
             <.button
               id="save-note"
               class="secondary-button"
               phx-click="quick"
               phx-value-command="note"
+              disabled={is_nil(@session)}
             >Salva nota</.button>
             <.button
               id="run-diagnostics"
               class="secondary-button"
               phx-click="quick"
               phx-value-command="diagnostics"
+              disabled={is_nil(@session)}
             >Diagnostica</.button>
             <.button
               id="send-notice"
               class="secondary-button"
               phx-click="quick"
               phx-value-command="notice"
+              disabled={is_nil(@session)}
             >Notifica Beam</.button>
           </div>
         </div>
@@ -105,7 +109,12 @@
                 {"Rifletti con fonti", "reflect"}
               ]}
             />
-            <.button id="query-memory" type="submit" class="secondary-button">Cerca in memoria</.button>
+            <.button
+              id="query-memory"
+              disabled={is_nil(@session)}
+              type="submit"
+              class="secondary-button"
+            >Cerca in memoria</.button>
           </.form>
           <div class="quick-grid">
             <.button
@@ -113,12 +122,14 @@
               class="text-button"
               phx-click="quick"
               phx-value-command="atlas"
+              disabled={is_nil(@session)}
             >Mappa</.button>
             <.button
               id="memory-knowledge"
               class="text-button"
               phx-click="quick"
               phx-value-command="knowledge"
+              disabled={is_nil(@session)}
             >Conoscenze</.button>
           </div>
         </details>
@@ -133,12 +144,14 @@
               class="secondary-button"
               phx-click="quick"
               phx-value-command="hello"
+              disabled={is_nil(@session)}
             >Hello + consenso</.button>
             <.button
               id="test-semantic-cache"
               class="secondary-button"
               phx-click="quick"
               phx-value-command="cache"
+              disabled={is_nil(@session)}
             >Prova parafrasi</.button>
           </div>
           <p>Cache: indice vettoriale reale, encoder deterministico di prova.</p>
@@ -152,11 +165,13 @@
               class="secondary-button"
               phx-click="quick"
               phx-value-command="suspend"
+              disabled={is_nil(@session)}
             >Sospendi</.button><.button
               id="resume-research"
               class="secondary-button"
               phx-click="quick"
               phx-value-command="resume"
+              disabled={is_nil(@session)}
             >Riprendi</.button>
           </div>
         </div>
@@ -173,6 +188,7 @@
             class="icon-button"
             phx-click="quick"
             phx-value-command="status"
+            disabled={is_nil(@session)}
             title="Stato agente"
           ><.icon name="hero-signal" class="size-5" /></.button>
         </div>
@@ -316,9 +332,9 @@
           </div><div><strong>{@revision}</strong><span>Revisione</span></div>
         </div>
         <details class="domain-detail">
-          <summary>Identità e processi</summary><code>{@domain}</code><p :for={
-            {skill, state} <- @skills
-          }>
+          <summary>Identità e processi</summary><code>{@domain}</code>
+          <p id="gam-engine">ExGAM {@ex_gam_version}</p>
+          <p :for={{skill, state} <- @skills}>
             {label(skill)} <code>{state[:pid]}</code>
           </p><.button id="native-message" class="text-button" phx-click="refresh_skill">Invia un messaggio OTP a Memoria</.button>
         </details>

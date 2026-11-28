@@ -1,8 +1,8 @@
-if Code.ensure_loaded?(Spectre.Integration) and Code.ensure_loaded?(Spectre.Directive.Activity) do
+if DemoSpectre.OutreachMission.available?() do
   defmodule DemoSpectre.DirectiveMissionTest do
     use ExUnit.Case, async: false
 
-    alias DemoSpectre.{Events, Model, Session}
+    alias DemoSpectre.{Events, History, MissionDrafts, Model, Repo, Session}
     alias Swoosh.Adapters.Local.Storage.Memory
 
     @studio "http://127.0.0.1:4002/fixtures/studio"
@@ -86,7 +86,7 @@ if Code.ensure_loaded?(Spectre.Integration) and Code.ensure_loaded?(Spectre.Dire
       refute_received :unexpected_model_request
       refute_received {:presentation, _}
       refute_received {:demo_event, %{kind: :effect, data: %{class: "demo.email"}}}
-      assert {:ok, %{revision: revision}} = DemoSpectre.History.head(demo.domain)
+      assert {:ok, %{revision: revision}} = History.head(demo.domain)
       assert revision > 0
     end
 
@@ -140,18 +140,174 @@ if Code.ensure_loaded?(Spectre.Integration) and Code.ensure_loaded?(Spectre.Dire
       assert length(Memory.all()) == demo.deliveries
     end
 
-    test "rejecting delivery leaves the saved draft available without sending it", demo do
+    test "a revision invalidates the old send approval and preserves the draft if rejected",
+         demo do
       activity = start_mission(demo.session, "invia", @studio)
       save = pending(demo.session, activity)
       assert {:ok, _} = Session.decide(demo.session, nil, save, :confirm)
       assert_receive {:demo_event, %{kind: :draft, data: %{storage_ref: storage_ref}}}, @timeout
 
-      delivery = pending(demo.session, activity)
+      original = pending(demo.session, activity, ["send_draft"])
+      revise_mission(demo.session, activity)
+      assert {:error, _} = Session.decide(demo.session, nil, original, :confirm)
+
+      revised_save = pending(demo.session, activity, ["save_draft"])
+      refute revised_save == save
+      assert {:ok, _} = Session.decide(demo.session, nil, revised_save, :confirm)
+
+      assert_receive {:demo_event, %{kind: :draft, data: %{storage_ref: revised_storage_ref}}},
+                     @timeout
+
+      refute revised_storage_ref == storage_ref
+      delivery = pending(demo.session, activity, ["send_draft"])
+      refute delivery == original
       assert {:ok, _} = Session.decide(demo.session, nil, delivery, :reject)
-      completed(activity)
+      assert completed(activity) == "Bozza salvata. Invio annullato."
 
       assert saved_draft(storage_ref)["to"] == "hello@atelier.example"
       assert length(Memory.all()) == demo.deliveries
+    end
+
+    test "delivery resumes from the same persisted draft after the Activity crashes", demo do
+      activity = start_mission(demo.session, "invia", @studio)
+      save = pending(demo.session, activity, ["save_draft"])
+      assert {:ok, _} = Session.decide(demo.session, nil, save, :confirm)
+
+      assert_receive {:demo_event,
+                      %{kind: :draft, data: %{reference: draft_ref, storage_ref: storage_ref}}},
+                     @timeout
+
+      original_approval = pending(demo.session, activity, ["send_draft"])
+      %{ref: activity_ref, pid: pid, monitor: monitor} = activity
+      Process.exit(pid, :kill)
+
+      assert_receive {:DOWN, ^monitor, :process, ^pid, :killed}, @timeout
+
+      assert_receive {:agent_event, {:activity, %{ref: ^activity_ref}, {:failed, :killed}}},
+                     @timeout
+
+      assert :ok = Events.forget(demo.id)
+      assert [] = Events.history(demo.id)
+      assert {:error, _} = Session.decide(demo.session, nil, original_approval, :confirm)
+      assert length(Memory.all()) == demo.deliveries
+
+      assert {:ok, %{arguments: original, storage_ref: ^storage_ref}} =
+               MissionDrafts.fetch(demo.id, activity_ref, draft_ref)
+
+      hold_draft_query([demo.id, draft_ref, activity_ref])
+      interrupted = start_mission_command(demo.session, "riprendi invio #{draft_ref}")
+      assert_receive {:held_draft_lookup, lookup, release}, @timeout
+
+      try do
+        revise_mission(demo.session, interrupted)
+
+        assert completed(interrupted) ==
+                 "Invio ritirato. La bozza recuperata resta disponibile in Casella."
+
+        refute_received {:presentation, _}
+      after
+        send(lookup, release)
+      end
+
+      resumed = start_mission_command(demo.session, "riprendi invio #{draft_ref}")
+      refute resumed.ref == activity_ref
+      fields = Map.values(Map.take(original, ["to", "subject", "body"]))
+      new_approval = pending(demo.session, resumed, ["send_draft" | fields])
+      refute new_approval == original_approval
+
+      assert {:ok, %{arguments: ^original, storage_ref: ^storage_ref}} =
+               MissionDrafts.fetch(demo.id, resumed.ref, draft_ref)
+
+      assert {:error, :unknown_mission_reference} =
+               MissionDrafts.fetch(demo.id, activity_ref, draft_ref)
+
+      assert {:ok, _} = Session.decide(demo.session, nil, new_approval, :confirm)
+      assert completed(resumed) == "Email consegnata alla casella di sviluppo."
+      assert {:error, _} = Session.decide(demo.session, nil, new_approval, :confirm)
+
+      assert_resume_denied(demo.session, draft_ref)
+      assert length(Memory.all()) == demo.deliveries + 1
+    end
+
+    test "a recovery cannot steal the draft from an admitted send before its database claim",
+         demo do
+      activity = start_mission(demo.session, "invia", @studio)
+      save = pending(demo.session, activity, ["save_draft"])
+      assert {:ok, _} = Session.decide(demo.session, nil, save, :confirm)
+      assert_receive {:demo_event, %{kind: :draft, data: %{reference: draft_ref}}}, @timeout
+      approval = pending(demo.session, activity, ["send_draft"])
+
+      params = [demo.id, draft_ref, activity.ref]
+      hold_draft_query(params)
+      assert {:ok, _} = Session.decide(demo.session, nil, approval, :confirm)
+      assert_receive {:held_draft_lookup, executor, release}, @timeout
+
+      try do
+        assert %{rows: [[false]]} =
+                 Repo.query!(
+                   "SELECT delivery_started FROM demo_mission_drafts " <>
+                     "WHERE subject = $1 AND observation_id = $2 AND activity_ref = $3",
+                   params,
+                   log: false
+                 )
+
+        assert_resume_denied(demo.session, draft_ref)
+        assert length(Memory.all()) == demo.deliveries
+      after
+        send(executor, release)
+      end
+
+      assert completed(activity) == "Email consegnata alla casella di sviluppo."
+      assert length(Memory.all()) == demo.deliveries + 1
+    end
+
+    test "a delivery admitted before an Activity revision completes once with its late outcome",
+         demo do
+      gate = {__MODULE__, self()}
+
+      assert :ok =
+               :telemetry.attach(
+                 gate,
+                 [:swoosh, :deliver, :start],
+                 &__MODULE__.hold_delivery/4,
+                 self()
+               )
+
+      on_exit(fn -> :telemetry.detach(gate) end)
+
+      activity = start_mission(demo.session, "invia", @studio)
+      save = pending(demo.session, activity, ["save_draft"])
+      assert {:ok, _} = Session.decide(demo.session, nil, save, :confirm)
+      approval = pending(demo.session, activity, ["send_draft"])
+      assert {:ok, _} = Session.decide(demo.session, nil, approval, :confirm)
+      assert_receive {:held_delivery, executor, release}, @timeout
+
+      %{ref: activity_ref} = activity
+
+      try do
+        revise_mission(demo.session, activity)
+        assert length(Memory.all()) == demo.deliveries
+      after
+        send(executor, release)
+      end
+
+      assert_receive {:agent_event,
+                      {:activity, %{ref: ^activity_ref},
+                       {:effect,
+                        {:governed,
+                         %{
+                           act: %{class: "demo.mission_email"},
+                           outcome: %{ref: outcome_ref, status: :succeeded}
+                         }}}}},
+                     @timeout
+
+      assert completed(activity) ==
+               "Email consegnata alla casella di sviluppo. La revisione è arrivata dopo l’ammissione dell’invio."
+
+      assert {:ok, %{status: :succeeded}} = History.record(demo.domain, :outcomes, outcome_ref)
+      assert {:error, _} = Session.decide(demo.session, nil, approval, :confirm)
+      assert length(Memory.all()) == demo.deliveries + 1
+      refute_received {:held_delivery, _, _}
     end
 
     test "no contact on the real page leaves drafts and deliveries empty", demo do
@@ -200,6 +356,29 @@ if Code.ensure_loaded?(Spectre.Integration) and Code.ensure_loaded?(Spectre.Dire
       result
     end
 
+    defp revise_mission(session, %{ref: ref}) do
+      assert {:ok, signal} = Session.revise_activity(session, ref, "Aggiorna")
+
+      assert_receive {:agent_event,
+                      {:activity, %{ref: ^ref, revision: revision},
+                       {:signalled, ^signal, {:ok, _}}}},
+                     @timeout
+
+      assert revision > 0
+    end
+
+    defp assert_resume_denied(session, draft_ref) do
+      assert {:ok, _} = Session.input(session, "riprendi invio #{draft_ref}")
+      assert_receive {:agent_event, {:activity, %{ref: resumed}, :started}}, @timeout
+
+      assert_receive {:agent_event,
+                      {:activity, %{ref: ^resumed}, {:completed, %{result: result}}}},
+                     @timeout
+
+      assert result == "Questa bozza ha già un tentativo di invio. Controlla l’esito in GAM."
+      refute_received {:presentation, _}
+    end
+
     defp stub_openrouter do
       variables = ~w(OPENROUTER_API_KEY OPENROUTER_MODEL)
       original_env = Map.take(System.get_env(), variables)
@@ -246,6 +425,50 @@ if Code.ensure_loaded?(Spectre.Integration) and Code.ensure_loaded?(Spectre.Dire
     defp saved_draft(reference) do
       path = Path.join([Application.fetch_env!(:demo_spectre, :data_root), "drafts", reference])
       path |> File.read!() |> Jason.decode!()
+    end
+
+    def hold_delivery(_event, _measurements, %{mailer: DemoSpectre.Mailer}, owner),
+      do: hold_executor(owner, :held_delivery)
+
+    def hold_delivery(_event, _measurements, _metadata, _owner), do: :ok
+
+    defp hold_draft_query(params) do
+      gate = {__MODULE__, self()}
+
+      assert :ok =
+               :telemetry.attach(
+                 gate,
+                 [:demo_spectre, :repo, :query],
+                 &__MODULE__.hold_draft_lookup/4,
+                 {self(), params, :atomics.new(1, [])}
+               )
+
+      on_exit(fn -> :telemetry.detach(gate) end)
+    end
+
+    def hold_draft_lookup(
+          _event,
+          _measurements,
+          %{query: "SELECT " <> sql, params: params, result: {:ok, %{num_rows: 1}}},
+          {owner, expected, once}
+        ) do
+      if Enum.sort(params) == Enum.sort(expected) and
+           String.contains?(sql, ~s("draft_payload_ref" FROM "demo_mission_drafts")) and
+           :atomics.compare_exchange(once, 1, 0, 1) == :ok,
+         do: hold_executor(owner, :held_draft_lookup)
+    end
+
+    def hold_draft_lookup(_event, _measurements, _metadata, _config), do: :ok
+
+    defp hold_executor(owner, event) do
+      release = make_ref()
+      send(owner, {event, self(), release})
+
+      receive do
+        ^release -> :ok
+      after
+        @timeout -> :ok
+      end
     end
   end
 end

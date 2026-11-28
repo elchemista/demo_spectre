@@ -56,6 +56,11 @@ defmodule DemoSpectre.Session do
   def decide(session, skill, ref, decision),
     do: GenServer.call(session, {:decide, skill, ref, decision}, :infinity)
 
+  @doc "Requests a revision of the owner's Activity. The result acknowledges the control request."
+  @spec revise_activity(pid(), String.t(), String.t()) :: {:ok, term()} | {:error, term()}
+  def revise_activity(session, ref, notes) when is_binary(ref) and is_binary(notes),
+    do: GenServer.call(session, {:revise_activity, ref, notes})
+
   @impl true
   def init(owner) do
     Process.flag(:trap_exit, true)
@@ -141,6 +146,9 @@ defmodule DemoSpectre.Session do
 
   def handle_call({:decide, skill, ref, decision}, {owner, _}, %{owner: owner} = state),
     do: {:reply, Server.decide(state.agent, skill, ref, decision), state}
+
+  def handle_call({:revise_activity, ref, notes}, {owner, _}, %{owner: owner} = state),
+    do: {:reply, Server.signal_activity(state.agent, ref, {:revise, notes}), state}
 
   def handle_call({:input, text, opts}, {owner, _}, %{owner: owner} = state),
     do: {:reply, Server.input(state.agent, text, opts), state}

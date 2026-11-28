@@ -28,7 +28,7 @@ untracked `mix.local.lock` for the working trees.
 
 ## Native Directive mission
 
-With local Spectre `0.4.1` and Directive `0.2.0`, run the mission integration
+With Spectre `0.4.2`, ExGAM `0.1.0` and Directive `0.2.0`, run the mission integration
 tests against PostgreSQL and Lightpanda. They check the saved draft on disk,
 separate GAM confirmations and the exact received message in Swoosh.
 
@@ -108,6 +108,20 @@ used by that run. They do not establish production endurance, remote provider
 quality, SMTP delivery or a remote approver chat. Core and package suites cover
 their own lower-level failure, recovery and transport contracts. Re-run the
 clean-source workflow after changing any dependency pin.
+
+## ExGAM integration — 2026-11-28
+
+The demo working tree passed `mix precommit` (60 tests) and all 21 Playwright
+scenarios in Chromium 158 with Spectre `d641c20`, Hex `ex_gam 0.1.0`,
+PostgreSQL 18.7 and Lightpanda 1.0.4. The model ran in deterministic mode and
+mail was delivered to the local Swoosh mailbox.
+
+In a separate browser session, rejecting the first log request and confirming
+the second produced one log receipt. The inspector's revision (35), Acts (3)
+and Outcomes (3) matched an independent replay of that Domain from PostgreSQL.
+Across copies of the two November 17 demo databases, all 74 Domain histories
+verified from genesis (1,821 entries), and all 9,637 stored projection rows
+decoded with the new reader.
 
 ## Verified source snapshot — 2026-11-17
 

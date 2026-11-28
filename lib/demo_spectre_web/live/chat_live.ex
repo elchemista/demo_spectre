@@ -22,6 +22,7 @@ defmodule DemoSpectreWeb.ChatLive do
         target: "agent",
         mode: Application.get_env(:demo_spectre, :model_mode),
         spectre_version: Spectre.version(),
+        ex_gam_version: Spectre.GAM.engine_version(),
         missions_enabled: DemoSpectre.OutreachMission.available?(),
         form: to_form(%{"text" => ""}, as: :chat),
         previews: %{},
@@ -554,6 +555,14 @@ defmodule DemoSpectreWeb.ChatLive do
     |> update(:mission_questions, &Map.put(&1, ref, wait))
   end
 
+  defp mission_event(socket, %{ref: ref}, {:signalled, _, {:ok, %{revision: revision}}}) do
+    update(socket, :activity_pending, fn pending ->
+      Map.reject(pending, fn {_, item} ->
+        item.activity_ref == ref and item.revision < revision
+      end)
+    end)
+  end
+
   defp mission_event(socket, %{ref: ref}, {:completed, _}), do: clear_mission_inputs(socket, ref)
   defp mission_event(socket, %{ref: ref}, {:failed, _}), do: clear_mission_inputs(socket, ref)
   defp mission_event(socket, %{ref: ref}, :cancelled), do: clear_mission_inputs(socket, ref)
@@ -573,13 +582,15 @@ defmodule DemoSpectreWeb.ChatLive do
   defp pending_for(socket, skill, id),
     do: Enum.find(socket.assigns.pending, &(&1.skill == skill and &1.id == id))
 
-  defp event_item(%{kind: :draft, data: %{to: to, subject: subject, body: body}} = event),
-    do: %{
-      id: event.id,
-      time: event.time,
-      kind: :draft,
-      text: "A: #{to}\nOggetto: #{subject}\n\n#{body}"
-    }
+  defp event_item(
+         %{kind: :draft, data: %{reference: ref, to: to, subject: subject, body: body}} = event
+       ),
+       do: %{
+         id: event.id,
+         time: event.time,
+         kind: :draft,
+         text: "Riferimento bozza: #{ref}\nA: #{to}\nOggetto: #{subject}\n\n#{body}"
+       }
 
   defp event_item(event),
     do: Map.put(event, :text, inspect(event.data, pretty: true, limit: 15, printable_limit: 1800))

@@ -1,8 +1,32 @@
 defmodule DemoSpectre.HistoryTest do
   use ExUnit.Case, async: false
   alias DemoSpectre.{Events, History, Repo, Session}
-  alias Spectre.GAM.{Domain.Projection, Ledger}
+  alias Spectre.GAM.History, as: GAMHistory
+  alias Spectre.GAM.Projection
   alias Spectre.Ledger.ServerStore
+
+  test "reads a pre-ExGAM PostgreSQL projection row using its original wire tags" do
+    # Captured event_metadata row from the demo's November 17 PostgreSQL archive.
+    bytes =
+      Base.decode64!(
+        """
+        U1BDVgEjAAAAKEVsaXhpci5TcGVjdHJlLkdBTS5Eb21haW4uRXZlbnQuTWV0YWRhdGEiAAAAAxMA
+        AAAIYmF0Y2hfaWQSAAAAJDAxYTFlOTE1LTM0MzAtN2Q3Ni05MmVkLTA1ODkyN2UyMzY1YxMAAAAI
+        cmV2aXNpb24QAAAAAjMyEwAAAAtyZWNvcmRlZF9hdBAAAAANMTc5NDkxMTg0MzI2Nw==
+        """,
+        ignore: :whitespace
+      )
+
+    assert {:ok,
+            %{
+              batch_id: "01a1e915-3430-7d76-92ed-058927e2365c",
+              revision: 32,
+              recorded_at: 1_794_911_843_267
+            }} = Projection.decode(bytes)
+
+    unknown = :binary.replace(bytes, "Event.Metadata", "Event.UnknownX")
+    assert {:error, {:disallowed_canonical_struct, _, _}} = Projection.decode(unknown)
+  end
 
   test "a consented Skill operation can be queried and replayed from PostgreSQL after Session shutdown" do
     session = start_supervised!({Session, self()})
@@ -35,13 +59,13 @@ defmodule DemoSpectre.HistoryTest do
     refute Map.has_key?(first, :encoded_entries)
     assert [] = History.batches(info.domain, head.revision)
 
-    assert {:ok, batch} = Ledger.Store.read_batch(History.store(), info.domain, 1)
-    assert {:ok, _} = Ledger.verify_snapshot(batch)
+    assert {:ok, batch} = GAMHistory.read_batch(History.store(), info.domain, 1)
+    assert {:ok, _} = GAMHistory.verify_snapshot(batch)
     assert batch.revision == first.last_revision
-    assert {:ok, snapshot} = Ledger.Store.load(History.store(), info.domain, [])
-    assert {:ok, projection} = Projection.replay(snapshot)
+    assert {:ok, snapshot} = GAMHistory.load(History.store(), info.domain, [])
+    assert {:ok, projection} = GAMHistory.replay(snapshot)
     assert projection.revision == head.revision
-    assert projection.acts[act_ref].class == "demo.log"
+    assert %{class: "demo.log"} = projection.acts[act_ref]
     assert Enum.any?(projection.outcomes, fn {_, outcome} -> outcome.status == :succeeded end)
 
     assert {:ok, act} = History.record(info.domain, :acts, act_ref)
