@@ -330,14 +330,22 @@
             <strong id="outcome-count">{@outcome_count}</strong><span>Outcome</span>
           </div><div><strong>{@revision}</strong><span>Revisione</span></div>
         </div>
-        <details class="domain-detail">
+        <details
+          id="domain-processes"
+          class="domain-detail"
+          phx-mounted={JS.ignore_attributes("open")}
+        >
           <summary>Identità e processi</summary><code>{@domain}</code>
           <p id="gam-engine">ExGAM {@ex_gam_version}</p>
           <p :for={{activity_mount, state} <- @activity_mounts}>
             {label(activity_mount)} <code>{state[:pid]}</code>
           </p><.button id="native-message" class="text-button" phx-click="refresh_activity_mount">Invia un messaggio OTP a Memoria</.button>
         </details>
-        <details id="operational-diagnostics" class="domain-detail">
+        <details
+          id="operational-diagnostics"
+          class="domain-detail"
+          phx-mounted={JS.ignore_attributes("open")}
+        >
           <summary>Diagnostica operativa</summary>
           <p>Metadati correnti da Spectre Lab. Non è una cronologia completa.</p>
           <div class="operational-body">
