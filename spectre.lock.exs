@@ -1,43 +1,43 @@
 # Exact source revisions. Update: elixir scripts/update_spectre_pins.exs ../
 [
   spectre: %{
-    ref: "8773bcaf613dac020882673060cf8abad11643e3",
+    ref: "2346d8b966363cee7bdf16cab4d20d84db293e96",
     git: "https://github.com/elchemista/spectre.git"
   },
   spectre_kinetic: %{
-    ref: "632b76b9109d62bc285c961e9af166d043526819",
+    ref: "05c280417b75b58a9bfc4b5774939aaf39ce58b6",
     git: "https://github.com/elchemista/spectre_kinetic.git"
   },
   spectre_mnemonic: %{
-    ref: "ec173d2f6620a4dac0097a6961a26162ff0eb93b",
+    ref: "10a5447fb67bdecde6d23fd04c0fd4fe490ffb4f",
     git: "https://github.com/elchemista/spectre_mnemonic.git"
   },
   spectre_lens: %{
-    ref: "35e8097f43e949b8335e3267dac9f580aa64494c",
+    ref: "76e7601a7631cef0ce4b005c6066b822c0456251",
     git: "https://github.com/elchemista/spectre_lens.git"
   },
   spectre_prism: %{
-    ref: "c76187c2974c9c57f5a525b32e061abcd1fa509e",
+    ref: "19bc7c686b1a508cd473240ea9c34299055c54e1",
     git: "https://github.com/elchemista/spectre_prism.git"
   },
   spectre_beam: %{
-    ref: "1381135110ce92a85913c1c3309d7e6c20fe513d",
+    ref: "bc0d00c5cbb139a4d2b43a6787daae20cb66cf4d",
     git: "https://github.com/elchemista/spectre_beam.git"
   },
   spectre_directive: %{
-    ref: "89ba69f7d744c1fa6241201688c89ee5449f2549",
+    ref: "f1a576dc6ba8ecedcbeb39eb64e5b8456536b7c7",
     git: "https://github.com/elchemista/spectre_directive.git"
   },
   spectre_pulse: %{
-    ref: "d4acb015706c6c08371487824c3bda9101d4ed32",
+    ref: "0d1a8ee502361d4c193ffb6489fa8ec38609dea4",
     git: "https://github.com/elchemista/spectre_pulse.git"
   },
   spectre_ledger: %{
-    ref: "5e940dc0a5e1252d911fa99e9488316d59cdfc62",
+    ref: "0f335dd207609be06b6e1608e8072ce41814112e",
     git: "https://github.com/elchemista/spectre_ledger.git"
   },
   spectre_lab: %{
-    ref: "a54f6f0d0c60e93a4801aed82b9075f8a902666b",
+    ref: "8e8d1104a0407010edcdb1392a316809d7ba815e",
     git: "https://github.com/elchemista/spectre_lab.git"
   }
 ]

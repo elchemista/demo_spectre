@@ -51,9 +51,9 @@ are the default for local development, tests and production.
 Set `SPECTRE_LOCAL_DEPS=1` to work across compatible sibling checkouts of the
 core and all nine packages. Mix resolves them in the untracked `mix.local.lock`.
 
-## Website mission with Directive 0.2.0
+## Website mission with Directive 0.2.1
 
-The committed source pins load Spectre `0.4.2`, ExGAM `0.1.0` and Directive `0.2.0`.
+The committed source pins load Spectre `0.5.0`, ExGAM `0.1.1` and Directive `0.2.1`.
 After setting up PostgreSQL and Lightpanda as above, run the demo in development.
 
 ```sh

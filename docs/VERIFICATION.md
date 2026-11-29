@@ -1,4 +1,4 @@
-# Verify the 0.4 playground
+# Verify the Spectre 0.5 playground
 
 The demo combines real PostgreSQL/Ecto, Lightpanda, LiveView and Spectre package
 operations with a deterministic model and local mailbox. The
@@ -28,12 +28,12 @@ untracked `mix.local.lock` for the working trees.
 
 ## Native Directive mission
 
-With Spectre `0.4.2`, ExGAM `0.1.0` and Directive `0.2.0`, run the mission integration
+With Spectre `0.5.0`, ExGAM `0.1.1` and Directive `0.2.1`, run the mission integration
 tests against PostgreSQL and Lightpanda. They check the saved draft on disk,
 separate GAM confirmations and the exact received message in Swoosh.
 
 ```sh
-SPECTRE_LOCAL_DEPS=1 mix test test/demo_spectre/directive_mission_test.exs
+mix test test/demo_spectre/directive_mission_test.exs
 ```
 
 With the development server running, exercise the same flow in Chromium.

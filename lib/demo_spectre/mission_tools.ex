@@ -1,6 +1,6 @@
 defmodule DemoSpectre.MissionTools do
   @moduledoc "The website mission's Lens lookup and GAM-governed draft operations."
-  use Spectre.Stack.Installable, id: :website_mission, version: "0.1.0", spectre: "~> 0.4.1"
+  use Spectre.Stack.Installable, id: :website_mission, version: "0.1.0", spectre: "~> 0.5.0"
   @behaviour Spectre.Server.GAM.EffectAdapter
 
   alias DemoSpectre.{BrowserPolicy, Contacts, Events, History, Mailer, MissionDrafts}

@@ -65,7 +65,7 @@ defmodule DemoSpectre.OutreachMission do
     def resume(ctx, _ref), do: unavailable(ctx)
 
     defp unavailable(ctx) do
-      Server.respond(ctx, "Per le missioni servono Spectre 0.4.1 e Directive 0.2.0.")
+      Server.respond(ctx, "Per le missioni servono Spectre 0.5.0 e Directive 0.2.1.")
     end
   end
 
