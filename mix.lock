@@ -48,7 +48,7 @@
   :rustler => {:hex, :rustler, "0.38.0", "7a8906998ff0d28e3021c0a73264abcda719bda344b2e58307c6805b0f87c9b4", [:mix], [{:jason, "~> 1.0", [hex: :jason, repo: "hexpm", optional: false]}], "hexpm", "704c03c1bf66be12b031c5a389347b91c81c5cb819a24b068b0de36fe4a5652a"},
   :rustler_precompiled => {:hex, :rustler_precompiled, "0.9.0", "3a052eda09f3d2436364645cc1f13279cf95db310eb0c17b0d8f25484b233aa0", [:mix], [{:rustler, "~> 0.23", [hex: :rustler, repo: "hexpm", optional: true]}], "hexpm", "471d97315bd3bf7b64623418b3693eedd8e47de3d1cb79a0ac8f9da7d770d94c"},
   :server_sent_events => {:hex, :server_sent_events, "1.1.0", "54606238b9182ba673a10ce90bd95f81a0939c1baa91cdf86b66acc04edd1832", [:mix], [], "hexpm", "8e164db8e295a2d869a8faafbf4a1eeaa749b62fe93f66271adff6394d93ce15"},
-  :spectre => {:git, "https://github.com/elchemista/spectre.git", "d8ca1e870005d84b2d8ffeb860ec27310b1d65b2", [ref: "d8ca1e870005d84b2d8ffeb860ec27310b1d65b2"]},
+  :spectre => {:git, "https://github.com/elchemista/spectre.git", "8773bcaf613dac020882673060cf8abad11643e3", [ref: "8773bcaf613dac020882673060cf8abad11643e3"]},
   :spectre_beam => {:git, "https://github.com/elchemista/spectre_beam.git", "1381135110ce92a85913c1c3309d7e6c20fe513d", [ref: "1381135110ce92a85913c1c3309d7e6c20fe513d"]},
   :spectre_directive => {:git, "https://github.com/elchemista/spectre_directive.git", "89ba69f7d744c1fa6241201688c89ee5449f2549", [ref: "89ba69f7d744c1fa6241201688c89ee5449f2549"]},
   :spectre_kinetic => {:git, "https://github.com/elchemista/spectre_kinetic.git", "632b76b9109d62bc285c961e9af166d043526819", [ref: "632b76b9109d62bc285c961e9af166d043526819"]},
