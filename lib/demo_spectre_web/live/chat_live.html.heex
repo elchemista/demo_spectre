@@ -3,12 +3,11 @@
     <header class="topbar">
       <a href="/" class="brand"><span class="brand-mark">S</span><span>Spectre<span class="brand-sub">PLAYGROUND</span></span></a>
       <div class="top-meta">
-        <span class="version">{@spectre_version}</span><span class="mode"><span class="status-dot"></span>{if @mode ==
-                                                                                                                :openrouter,
-                                                                                                              do:
-                                                                                                                "OpenRouter",
-                                                                                                              else:
-                                                                                                                "Deterministico"}</span>
+        <span id="spectre-version" class="version">{@spectre_version}</span>
+        <span class="mode">
+          <span class="status-dot"></span>
+          {if @mode == :openrouter, do: "OpenRouter", else: "Deterministico"}
+        </span>
       </div>
     </header>
     <div :if={@error} id="session-error" role="alert" class="error-banner">{@error}</div>

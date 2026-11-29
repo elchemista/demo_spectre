@@ -1,4 +1,4 @@
-# Run after committing all ten repositories. This does not publish any commit.
+# Run after committing the nine companion repositories.
 root = Path.expand(List.first(System.argv()) || "..")
 demo = Path.expand("..", __DIR__)
 manifest = Path.join(demo, "spectre.lock.exs")
@@ -40,6 +40,4 @@ lock_entries =
 
 File.write!(Path.join(demo, "mix.lock"), "%{\n" <> lock_entries <> "\n}\n")
 
-IO.puts(
-  "Pinned ten committed repositories. Publish those commits before clean-clone verification."
-)
+IO.puts("Pinned nine companion repositories. Push those commits before clean-clone verification.")

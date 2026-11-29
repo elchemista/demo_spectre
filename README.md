@@ -44,16 +44,17 @@ fixture links follow it. Tests use port 4002.
 
 ### Source dependencies
 
-[`spectre.lock.exs`](spectre.lock.exs) pins the core and nine packages to exact
-Git commits. [`mix.lock`](mix.lock) locks their dependency graph. These revisions
-are the default for local development, tests and production.
+[`mix.exs`](mix.exs) declares `{:spectre, "~> 0.5.0"}` from Hex.
+[`spectre.lock.exs`](spectre.lock.exs) pins the nine companion packages to exact
+Git commits. [`mix.lock`](mix.lock) locks Spectre and the rest of the dependency
+graph for local development, tests and production.
 
 Set `SPECTRE_LOCAL_DEPS=1` to work across compatible sibling checkouts of the
 core and all nine packages. Mix resolves them in the untracked `mix.local.lock`.
 
 ## Website mission with Directive 0.2.1
 
-The committed source pins load Spectre `0.5.0`, ExGAM `0.1.1` and Directive `0.2.1`.
+The demo locks Spectre `0.5.0`, ExGAM `0.1.1` and Directive `0.2.1`.
 After setting up PostgreSQL and Lightpanda as above, run the demo in development.
 
 ```sh

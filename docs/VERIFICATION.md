@@ -2,7 +2,8 @@
 
 The demo combines real PostgreSQL/Ecto, Lightpanda, LiveView and Spectre package
 operations with a deterministic model and local mailbox. The
-[CI workflow](../.github/workflows/verify.yml) reproduces the committed Git pins.
+[CI workflow](../.github/workflows/verify.yml) installs the locked Hex dependencies
+and Git revisions.
 It needs no model credentials.
 
 ## Prepare
@@ -125,7 +126,7 @@ decoded with the new reader.
 
 ## Verified source snapshot — 2026-11-17
 
-The ten public Git revisions in `spectre.lock.exs` were fetched with
+The snapshot's ten public Git revisions were fetched with
 `mix deps.get --check-locked`, with local overrides disabled. Their checkouts
 matched the manifest and both lockfiles remained unchanged during verification.
 

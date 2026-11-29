@@ -42,6 +42,7 @@ defmodule DemoSpectre.MixProject do
   defp deps do
     spectre_deps() ++
       [
+        spectre_dep(),
         # Enables reproducible VETTORE_BUILD=1 source builds on clean machines.
         {:rustler, "~> 0.38.0", runtime: false},
         {:req, "~> 0.5"},
@@ -77,7 +78,15 @@ defmodule DemoSpectre.MixProject do
       ]
   end
 
-  # Use immutable revisions unless the developer explicitly selects sibling paths.
+  defp spectre_dep do
+    if local_spectre?() do
+      {:spectre, path: "../spectre", override: true}
+    else
+      {:spectre, "~> 0.5.0"}
+    end
+  end
+
+  # Use immutable revisions for the companion packages unless sibling paths are selected.
   defp spectre_deps do
     {pins, _} = Code.eval_file("spectre.lock.exs", __DIR__)
 

@@ -1,9 +1,5 @@
 # Exact source revisions. Update: elixir scripts/update_spectre_pins.exs ../
 [
-  spectre: %{
-    ref: "2346d8b966363cee7bdf16cab4d20d84db293e96",
-    git: "https://github.com/elchemista/spectre.git"
-  },
   spectre_kinetic: %{
     ref: "05c280417b75b58a9bfc4b5774939aaf39ce58b6",
     git: "https://github.com/elchemista/spectre_kinetic.git"
