@@ -1,8 +1,8 @@
-defmodule DemoSpectre.Skills.Outreach do
+defmodule DemoSpectre.Activities.Outreach do
   @moduledoc "Reusable research/contact routes, independently supervised when mounted."
-  use Spectre.Skill,
+  use Spectre.Activity,
     id: :outreach,
-    server: DemoSpectre.Skills.OutreachServer,
+    server: DemoSpectre.Activities.OutreachServer,
     prompt_root: "priv/prompts"
 
   flow :outreach do

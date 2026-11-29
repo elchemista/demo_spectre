@@ -24,6 +24,13 @@ defmodule DemoSpectreWeb.Router do
     get "/fixtures/:page", FixtureController, :show
   end
 
+  if Application.compile_env(:demo_spectre, :dev_routes, false) do
+    scope "/dev" do
+      pipe_through :browser
+      forward "/mailbox", Plug.Swoosh.MailboxPreview
+    end
+  end
+
   # Other scopes may use custom stacks.
   # scope "/api", DemoSpectreWeb do
   #   pipe_through :api

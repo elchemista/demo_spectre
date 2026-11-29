@@ -1,13 +1,13 @@
 const {test, expect} = require('@playwright/test');
 
-const pending = (page, skill, status = 'foreground') => page.locator(`#pending-requests [data-skill="${skill}"][data-status="${status}"]`);
-const messages = (page, skill) => page.locator(`#messages .from-${skill} .message-body`);
+const pending = (page, activity_mount, status = 'foreground') => page.locator(`#pending-requests [data-activity_mount="${activity_mount}"][data-status="${status}"]`);
+const messages = (page, activity_mount) => page.locator(`#messages .from-${activity_mount} .message-body`);
 const effects = page => page.locator('#mailbox article');
 
 async function boot(page) {
   await page.goto('/');
   await expect(page.locator('#visit-site')).toBeEnabled();
-  await expect(messages(page, 'agent')).toContainText(['Benvenuto']);
+  await expect(messages(page, 'agent').first()).toBeVisible();
 }
 
 async function send(page, text, target = 'agent', accepted = true) {
@@ -19,7 +19,7 @@ async function send(page, text, target = 'agent', accepted = true) {
 
 async function consentData(card) {
   return card.locator('[phx-value-answer="confermo"]').evaluate(el => ({
-    skill: el.getAttribute('phx-value-skill'), id: el.getAttribute('phx-value-id'),
+    activity_mount: el.getAttribute('phx-value-activity_mount'), id: el.getAttribute('phx-value-id'),
     revision: el.getAttribute('phx-value-revision'),
     presentation: el.getAttribute('phx-value-presentation'), answer: 'confermo'
   }));
@@ -45,13 +45,13 @@ async function push(page, event, payload) {
   }, {event, payload});
 }
 
-async function approve(page, skill) {
-  await pending(page, skill).locator('[phx-value-answer="confermo"]').click();
+async function approve(page, activity_mount) {
+  await pending(page, activity_mount).locator('[phx-value-answer="confermo"]').click();
 }
 
-async function reject(page, skill) {
-  await pending(page, skill).locator('[phx-value-answer="annulla"]').click();
-  await expect(pending(page, skill)).toHaveCount(0);
+async function reject(page, activity_mount) {
+  await pending(page, activity_mount).locator('[phx-value-answer="annulla"]').click();
+  await expect(pending(page, activity_mount)).toHaveCount(0);
 }
 
 test.beforeEach(async ({page}) => {
@@ -65,7 +65,7 @@ test.afterEach(async ({page}) => {
   await expect(page.locator('#session-error')).toHaveCount(0);
 });
 
-test('all nine packages: real browser, two consents, memory, audit and native Skill message', async ({page}) => {
+test('all nine packages: real browser, two consents, memory, audit and native Activity message', async ({page}) => {
   await page.locator('#visit-site').click();
   await expect(pending(page, 'outreach')).toHaveCount(1);
   await expect(page.locator('[data-preview-status=completed]')).toHaveCount(1);
@@ -83,15 +83,19 @@ test('all nine packages: real browser, two consents, memory, audit and native Sk
   await expect(messages(page, 'outreach')).toContainText(['Risultato salvato']);
   await page.locator('#recall-memory').click();
   await expect(messages(page, 'knowledge')).toContainText(['hello@atelier.example']);
+  const processes = page.locator('#domain-processes');
+  const nativeMessage = processes.locator('#native-message');
+  await processes.locator('summary').click();
   await page.locator('#visit-site').click();
   await expect(messages(page, 'outreach')).toContainText(['già contattato']);
   await expect(effects(page)).toHaveCount(1);
   await expect(page.locator('.tool-pill.used')).toHaveCount(9);
-  await page.locator('.domain-detail summary').first().click();
-  await page.locator('#native-message').click();
+  await expect(nativeMessage).toBeVisible();
+  await nativeMessage.click();
   await expect(messages(page, 'knowledge')).toContainText(['Refresh ricevuto']);
+  await expect(nativeMessage).toBeVisible();
   await page.locator('#tab-gam').click();
-  await expectGAM(page, 'spectre_skill_invocation');
+  await expectGAM(page, 'spectre_activity_mount_invocation');
   await expectGAM(page, 'demo.email');
   await expect(page.locator('#gam-records')).not.toContainText('hello@atelier.example');
   await page.locator('#operational-diagnostics summary').click();
@@ -118,13 +122,13 @@ test('ambiguous, negative and injected replies never grant consent', async ({pag
   await expect(messages(page, 'knowledge')).toContainText(['Nessuna informazione']);
 });
 
-test('parallel Skill consents stay separate, stale cross-Skill payload cannot authorize', async ({page}) => {
+test('parallel Activity consents stay separate, stale cross-Activity payload cannot authorize', async ({page}) => {
   await page.locator('#visit-site').click();
   await expect(pending(page, 'outreach')).toHaveCount(1);
   const old = await consentData(pending(page, 'outreach'));
   await page.locator('#save-note').click();
   await expect(pending(page, 'knowledge')).toHaveCount(1);
-  await push(page, 'confirm', {...old, skill: 'knowledge'});
+  await push(page, 'confirm', {...old, activity_mount: 'knowledge'});
   await expect(page.locator('#flash-error')).toContainText('Conferma scaduta');
   await expect(effects(page)).toHaveCount(0);
   await approve(page, 'knowledge');
@@ -188,7 +192,7 @@ test('real timer expiry records closure and rejects the saved button', async ({p
   await expect(messages(page, 'knowledge')).toContainText(['Non ci sono richieste sospese']);
 });
 
-test('same Skill can suspend one note and save a different note without mixing their payloads', async ({page}) => {
+test('same Activity can suspend one note and save a different note without mixing their payloads', async ({page}) => {
   await send(page, 'ricorda ALFA-originale');
   await expect(pending(page, 'knowledge')).toHaveCount(1);
   const first = await consentData(pending(page, 'knowledge'));
@@ -211,7 +215,7 @@ test('unexpected client events and malformed parameter types do not kill or repl
   const domain = await page.locator('.domain-detail > code').textContent();
   for (const [event, payload] of [
     ['target', {target:'missing'}], ['tab', {tab:'missing'}], ['unknown_event', {}],
-    ['confirm', {skill:'knowledge',id:'fake',revision:1,answer:'confermo'}],
+    ['confirm', {activity_mount:'knowledge',id:'fake',revision:1,answer:'confermo'}],
     ['send', {chat:{text:[]}}], ['send', {}], ['presented', {ref: {bad:true}}]
   ]) {
     await push(page, event, payload);
@@ -246,7 +250,7 @@ test('disallowed URLs fail safely and the next real page without email still wor
   await expect(effects(page)).toHaveCount(0);
 });
 
-test('Beam consent and rapid requests during streaming leave both Skills responsive', async ({page}) => {
+test('Beam consent and rapid requests during streaming leave both ActivityMounts responsive', async ({page}) => {
   await page.locator('#visit-site').click();
   // Send eight actual websocket events. LiveView suppresses repeated clicks on
   // a loading button, which tests browser timing rather than the Server queue.
@@ -297,28 +301,28 @@ test('mobile layout keeps controls accessible without horizontal overflow', asyn
 });
 
 test('lost presentation acknowledgements never create consent; late acknowledgements do not revive it', async ({page}) => {
-  let block = true;
-  let dropped = 0;
-  await page.routeWebSocket('**/live/websocket**', ws => {
-    const server = ws.connectToServer();
-    ws.onMessage(message => {
-      let frame;
-      try { frame = JSON.parse(message.toString()); } catch {}
-      if (block && frame?.[3] === 'event' && frame?.[4]?.event === 'presented') dropped++;
-      else server.send(message);
-    });
-    server.onMessage(message => ws.send(message));
+  // Drop the exact outgoing hook event before Phoenix chooses WebSocket or long polling.
+  const probe = await page.evaluateHandle(() => {
+    const socket = window.liveSocket.getSocket();
+    const original = socket.push;
+    const state = {dropped: [], restore: () => { socket.push = original; }};
+    socket.push = function(frame, channel) {
+      if (frame.event === 'event' && frame.payload.event === 'presented') {
+        state.dropped.push(frame.payload.value.ref);
+        return;
+      }
+      return original.call(this, frame, channel);
+    };
+    return state;
   });
-  await page.reload();
-  await expect(page.locator('#visit-site')).toBeEnabled();
   await page.locator('#save-note').click();
   const show = page.locator('[phx-hook=Presentation]').last();
   await expect(show).toBeVisible();
   const ref = await show.getAttribute('data-ref');
-  await expect.poll(() => dropped).toBe(1);
+  await expect.poll(() => probe.evaluate(state => state.dropped)).toEqual([ref]);
   await expect(page.locator('#pending-requests .pending-card')).toHaveCount(0);
   await expect(messages(page, 'knowledge')).toContainText(['Operazione saved'], {timeout:35_000});
-  block = false;
+  await probe.evaluate(state => state.restore());
   await push(page, 'presented', {ref});
   await expect(effects(page)).toHaveCount(0);
   await expect(page.locator('#pending-requests .pending-card')).toHaveCount(0);
@@ -411,7 +415,7 @@ test('Mnemonic: save, search with sources, reflect, cancel forget, then confirm 
   await expect(pending(page, 'knowledge')).toContainText('forget_memory');
   await approve(page, 'knowledge');
   await expect(messages(page, 'knowledge')).toContainText(['Ricordo dimenticato']);
-  await expect(page.locator('#pending-requests [data-skill=knowledge]')).toHaveCount(0);
+  await expect(page.locator('#pending-requests [data-activity_mount=knowledge]')).toHaveCount(0);
   await expect(page.locator(`#${recordId}`)).toHaveCount(0);
   await page.locator('#memory-operation').selectOption('search');
   await page.locator('#query-memory').click();

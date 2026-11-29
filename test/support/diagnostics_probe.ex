@@ -5,8 +5,8 @@ defmodule DemoSpectre.Test.DiagnosticsProbe do
   @impl true
   def init(opts), do: {:ok, opts}
   @impl true
-  def handle_call({Spectre.Server.Runtime, :skill_server, _}, _, opts),
-    do: {:reply, {:ok, Keyword.fetch!(opts, :skill)}, opts}
+  def handle_call({Spectre.Server.Runtime, :activity_server, _}, _, opts),
+    do: {:reply, {:ok, Keyword.fetch!(opts, :activity_mount)}, opts}
 
   def handle_call({Spectre.Server.Runtime, :diagnostics, :operational, _}, _, opts),
     do: {:reply, {:ok, %{version: 1}}, opts}

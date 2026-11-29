@@ -2,13 +2,14 @@ defmodule DemoSpectreWeb.ChatLiveTest do
   use DemoSpectreWeb.ConnCase, async: false
   import Phoenix.LiveViewTest
 
-  test "chat renders two skills and all nine packages, root answers input", %{conn: conn} do
+  test "chat renders two activity_mounts and all nine packages, root answers input", %{conn: conn} do
     {:ok, view, _} = live(conn, "/")
     assert has_element?(view, "#chat-form")
     assert has_element?(view, "#target-outreach")
     assert has_element?(view, "#target-knowledge")
     assert has_element?(view, "#tool-lens")
     assert has_element?(view, "#tool-lab")
+    assert has_element?(view, "#gam-engine", "ExGAM #{Spectre.GAM.engine_version()}")
     view |> form("#chat-form", chat: %{text: "status"}) |> render_submit()
 
     await(fn ->
@@ -48,7 +49,12 @@ defmodule DemoSpectreWeb.ChatLiveTest do
           {"send", %{"chat" => %{"text" => []}}},
           {"send", %{}},
           {"confirm",
-           %{"skill" => "knowledge", "id" => "x", "revision" => 1, "answer" => "confermo"}}
+           %{
+             "activity_mount" => "knowledge",
+             "id" => "x",
+             "revision" => 1,
+             "answer" => "confermo"
+           }}
         ] do
       render_hook(view, event, payload)
       assert :sys.get_state(view.pid).socket.assigns.session == session
@@ -58,6 +64,9 @@ defmodule DemoSpectreWeb.ChatLiveTest do
     await(fn -> has_element?(view, "#messages .from-agent", "Agente disponibile") end)
   end
 
+  # Nine complete consent workflows plus archive pages use actual PostgreSQL
+  # commits. Allow their combined runtime; each UI readiness check stays bounded.
+  @tag timeout: 120_000
   test "GAM diagnostics load bounded pages and reset when the revision changes", %{conn: conn} do
     {:ok, view, _} = live(conn, "/")
 
@@ -78,8 +87,18 @@ defmodule DemoSpectreWeb.ChatLiveTest do
       render_hook(view, "presented", %{"ref" => ref})
       await(fn -> has_element?(view, "#pending-requests [data-status=foreground]") end)
       view |> element("#pending-requests button[phx-value-answer=annulla]") |> render_click()
-      await(fn -> not has_element?(view, "#pending-requests [data-status=foreground]") end)
+      # Card removal precedes the Activity's terminal response.
+      await(fn ->
+        count(view, "#messages .from-knowledge .message-body") == index and
+          not has_element?(view, "#pending-requests [data-status=foreground]")
+      end)
     end
+
+    # Paging is revision-fenced. Wait for the coalesced inspector refresh to
+    # reach the committed head; an older cursor correctly resets to page one.
+    domain = :sys.get_state(view.pid).socket.assigns.domain
+    assert {:ok, %{revision: revision}} = DemoSpectre.History.head(domain)
+    await(fn -> :sys.get_state(view.pid).socket.assigns.last_revision == revision end)
 
     view |> element("#tab-gam") |> render_click()
     await(fn -> has_element?(view, "#more-gam-records") end)
@@ -133,16 +152,43 @@ defmodule DemoSpectreWeb.ChatLiveTest do
 
   test "terminal preview events finalize only their own stream", %{conn: conn} do
     {:ok, view, _} = live(conn, "/")
-    send(view.pid, {:agent_event, {:skill, :outreach, {:preview, "one", "g1", "Prima"}}})
-    send(view.pid, {:agent_event, {:skill, :knowledge, {:preview, "two", "g2", "Se"}}})
-    send(view.pid, {:agent_event, {:skill, :outreach, {:preview_end, "one", "g1", :completed}}})
-    send(view.pid, {:agent_event, {:skill, :knowledge, {:preview, "two", "g2", "conda"}}})
+
+    send(
+      view.pid,
+      {:agent_event,
+       {:activity, %{type: {:mount, :outreach}, key: :outreach},
+        {:output, {:preview, "one", "g1", "Prima"}}}}
+    )
+
+    send(
+      view.pid,
+      {:agent_event,
+       {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+        {:output, {:preview, "two", "g2", "Se"}}}}
+    )
+
+    send(
+      view.pid,
+      {:agent_event,
+       {:activity, %{type: {:mount, :outreach}, key: :outreach},
+        {:output, {:preview_end, "one", "g1", :completed}}}}
+    )
+
+    send(
+      view.pid,
+      {:agent_event,
+       {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+        {:output, {:preview, "two", "g2", "conda"}}}}
+    )
+
     assert has_element?(view, "#messages-preview-outreach-one-g1[data-preview-status=completed]")
     assert has_element?(view, "#messages-preview-knowledge-two-g2 .message-body", "Seconda")
 
     send(
       view.pid,
-      {:agent_event, {:skill, :knowledge, {:preview_end, "two", "g2", {:error, :disconnected}}}}
+      {:agent_event,
+       {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+        {:output, {:preview_end, "two", "g2", {:error, :disconnected}}}}}
     )
 
     assert has_element?(

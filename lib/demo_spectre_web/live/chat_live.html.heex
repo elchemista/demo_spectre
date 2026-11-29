@@ -3,18 +3,18 @@
     <header class="topbar">
       <a href="/" class="brand"><span class="brand-mark">S</span><span>Spectre<span class="brand-sub">PLAYGROUND</span></span></a>
       <div class="top-meta">
-        <span class="version">0.4</span><span class="mode"><span class="status-dot"></span>{if @mode ==
-                                                                                                 :openrouter,
-                                                                                               do:
-                                                                                                 "OpenRouter",
-                                                                                               else:
-                                                                                                 "Deterministico"}</span>
+        <span class="version">{@spectre_version}</span><span class="mode"><span class="status-dot"></span>{if @mode ==
+                                                                                                                :openrouter,
+                                                                                                              do:
+                                                                                                                "OpenRouter",
+                                                                                                              else:
+                                                                                                                "Deterministico"}</span>
       </div>
     </header>
     <div :if={@error} id="session-error" role="alert" class="error-banner">{@error}</div>
     <div class="workspace">
       <aside class="sidebar">
-        <p class="eyebrow">UN AGENTE, DUE SKILL</p>
+        <p class="eyebrow">UN AGENTE, DUE ACTIVITY_MOUNT</p>
         <h1>Dal sito<br /> all’azione.</h1>
         <p class="intro">Osserva, prepara, conferma. Segui ogni passaggio del tuo agente.</p>
         <div class="scenario">
@@ -34,9 +34,25 @@
             phx-value-command="empty"
             disabled={is_nil(@session)}
           >Prova una pagina senza email</.button>
+          <div :if={@missions_enabled} class="quick-grid">
+            <.button
+              id="mission-draft"
+              class="secondary-button"
+              phx-click="quick"
+              phx-value-command="mission_draft"
+              disabled={is_nil(@session)}
+            >Missione · salva bozza</.button>
+            <.button
+              id="mission-send"
+              class="secondary-button"
+              phx-click="quick"
+              phx-value-command="mission_send"
+              disabled={is_nil(@session)}
+            >Missione · salva e invia</.button>
+          </div>
         </div>
         <div class="scenario">
-          <span class="step-number">02</span><strong>Prova le altre Skill</strong>
+          <span class="step-number">02</span><strong>Prova le altre Activity</strong>
           <p>Continua a lavorare anche con una conferma aperta.</p>
           <div class="quick-grid">
             <.button
@@ -44,24 +60,28 @@
               class="secondary-button"
               phx-click="quick"
               phx-value-command="memory"
+              disabled={is_nil(@session)}
             >Memoria</.button>
             <.button
               id="save-note"
               class="secondary-button"
               phx-click="quick"
               phx-value-command="note"
+              disabled={is_nil(@session)}
             >Salva nota</.button>
             <.button
               id="run-diagnostics"
               class="secondary-button"
               phx-click="quick"
               phx-value-command="diagnostics"
+              disabled={is_nil(@session)}
             >Diagnostica</.button>
             <.button
               id="send-notice"
               class="secondary-button"
               phx-click="quick"
               phx-value-command="notice"
+              disabled={is_nil(@session)}
             >Notifica Beam</.button>
           </div>
         </div>
@@ -89,7 +109,12 @@
                 {"Rifletti con fonti", "reflect"}
               ]}
             />
-            <.button id="query-memory" type="submit" class="secondary-button">Cerca in memoria</.button>
+            <.button
+              id="query-memory"
+              disabled={is_nil(@session)}
+              type="submit"
+              class="secondary-button"
+            >Cerca in memoria</.button>
           </.form>
           <div class="quick-grid">
             <.button
@@ -97,12 +122,14 @@
               class="text-button"
               phx-click="quick"
               phx-value-command="atlas"
+              disabled={is_nil(@session)}
             >Mappa</.button>
             <.button
               id="memory-knowledge"
               class="text-button"
               phx-click="quick"
               phx-value-command="knowledge"
+              disabled={is_nil(@session)}
             >Conoscenze</.button>
           </div>
         </details>
@@ -117,12 +144,14 @@
               class="secondary-button"
               phx-click="quick"
               phx-value-command="hello"
+              disabled={is_nil(@session)}
             >Hello + consenso</.button>
             <.button
               id="test-semantic-cache"
               class="secondary-button"
               phx-click="quick"
               phx-value-command="cache"
+              disabled={is_nil(@session)}
             >Prova parafrasi</.button>
           </div>
           <p>Cache: indice vettoriale reale, encoder deterministico di prova.</p>
@@ -136,11 +165,13 @@
               class="secondary-button"
               phx-click="quick"
               phx-value-command="suspend"
+              disabled={is_nil(@session)}
             >Sospendi</.button><.button
               id="resume-research"
               class="secondary-button"
               phx-click="quick"
               phx-value-command="resume"
+              disabled={is_nil(@session)}
             >Riprendi</.button>
           </div>
         </div>
@@ -157,6 +188,7 @@
             class="icon-button"
             phx-click="quick"
             phx-value-command="status"
+            disabled={is_nil(@session)}
             title="Stato agente"
           ><.icon name="hero-signal" class="size-5" /></.button>
         </div>
@@ -169,9 +201,9 @@
             phx-value-target={target}
           >
             <span class="actor-dot"></span>{label(target)}
-            <span :if={target != "agent"} class="actor-state">{if busy?(@skills, target),
+            <span :if={target != "agent"} class="actor-state">{if busy?(@activity_mounts, target),
               do: "al lavoro",
-              else: "skill"}</span>
+              else: "Activity"}</span>
           </.button>
         </div>
         <div id="messages" class="messages" phx-update="stream" phx-hook="ChatScroll">
@@ -199,17 +231,23 @@
         </div>
         <div id="pending-requests" class="pending-requests" aria-live="polite">
           <div
-            :for={pending <- @pending}
+            :for={pending <- @pending ++ Map.values(@activity_pending)}
             id={"pending-#{pending.id}"}
             class="pending-card"
-            data-skill={pending.skill}
+            data-activity_mount={pending.activity_mount}
+            data-activity-ref={Map.get(pending, :activity_ref)}
             data-status={pending.status}
             data-presentation-ref={pending.presentation.ref}
           >
             <div>
-              <strong>{label(pending.skill)} · {if pending.status == :foreground,
+              <strong>{label(pending.activity_mount)} · {if pending.status == :foreground,
                 do: "Conferma richiesta",
-                else: "Richiesta sospesa"}</strong><small>{inspect(pending.operation)} · revisione {pending.revision}</small>
+                else: "Richiesta sospesa"}</strong><small>
+                <%= if operation = Map.get(pending, :operation) do %>
+                  {inspect(operation)} ·
+                <% end %>
+                revisione {pending.revision}
+              </small>
             </div>
             <pre class="consent-material">{pending.presentation.rendered_payload}</pre>
             <div :if={pending.status == :foreground} class="consent-actions">
@@ -217,7 +255,7 @@
                 id={"reject-#{pending.id}"}
                 class="secondary-button"
                 phx-click="confirm"
-                phx-value-skill={pending.skill}
+                phx-value-activity_mount={pending.activity_mount}
                 phx-value-id={pending.id}
                 phx-value-revision={pending.revision}
                 phx-value-presentation={pending.presentation.ref}
@@ -227,7 +265,7 @@
                 id={"confirm-#{pending.id}"}
                 class="primary-button"
                 phx-click="confirm"
-                phx-value-skill={pending.skill}
+                phx-value-activity_mount={pending.activity_mount}
                 phx-value-id={pending.id}
                 phx-value-revision={pending.revision}
                 phx-value-presentation={pending.presentation.ref}
@@ -236,11 +274,34 @@
             </div>
           </div>
         </div>
+        <form
+          :for={{activity, wait} <- @mission_questions}
+          :key={wait.id}
+          id={"mission-question-#{wait.id}"}
+          phx-submit="mission_answer"
+          class="pending-card"
+        >
+          <input type="hidden" name="activity" value={activity} />
+          <input type="hidden" name="wait_id" value={wait.id} />
+          <label for={"mission-answer-#{wait.id}"}>{wait.prompt}</label>
+          <input
+            id={"mission-answer-#{wait.id}"}
+            type="text"
+            name="mission[text]"
+            maxlength="4000"
+            required
+          />
+          <button id={"answer-submit-#{wait.id}"} type="submit" class="secondary-button">Rispondi alla missione</button>
+        </form>
         <.form for={@form} id="chat-form" phx-submit="send" phx-change="draft" class="composer">
           <.input
             field={@form[:text]}
             type="text"
-            placeholder={"Scrivi a #{label(@target)}…"}
+            placeholder={
+              if @target == "agent",
+                do: "Scrivi un messaggio o «Nuova missione: …»",
+                else: "Scrivi a #{label(@target)}…"
+            }
             class="chat-input"
             autocomplete="off"
             maxlength="4000"
@@ -269,21 +330,29 @@
             <strong id="outcome-count">{@outcome_count}</strong><span>Outcome</span>
           </div><div><strong>{@revision}</strong><span>Revisione</span></div>
         </div>
-        <details class="domain-detail">
-          <summary>Identità e processi</summary><code>{@domain}</code><p :for={
-            {skill, state} <- @skills
-          }>
-            {label(skill)} <code>{state[:pid]}</code>
-          </p><.button id="native-message" class="text-button" phx-click="refresh_skill">Invia un messaggio OTP a Memoria</.button>
+        <details
+          id="domain-processes"
+          class="domain-detail"
+          phx-mounted={JS.ignore_attributes("open")}
+        >
+          <summary>Identità e processi</summary><code>{@domain}</code>
+          <p id="gam-engine">ExGAM {@ex_gam_version}</p>
+          <p :for={{activity_mount, state} <- @activity_mounts}>
+            {label(activity_mount)} <code>{state[:pid]}</code>
+          </p><.button id="native-message" class="text-button" phx-click="refresh_activity_mount">Invia un messaggio OTP a Memoria</.button>
         </details>
-        <details id="operational-diagnostics" class="domain-detail">
+        <details
+          id="operational-diagnostics"
+          class="domain-detail"
+          phx-mounted={JS.ignore_attributes("open")}
+        >
           <summary>Diagnostica operativa</summary>
           <p>Metadati correnti da Spectre Lab. Non è una cronologia completa.</p>
           <div class="operational-body">
             <h3>Agente</h3>
             <pre>{inspect(@operational, pretty: true, limit: 50, printable_limit: 4000)}</pre>
-            <div :for={{skill, state} <- @skills}>
-              <h3>{label(skill)}</h3>
+            <div :for={{activity_mount, state} <- @activity_mounts}>
+              <h3>{label(activity_mount)}</h3>
               <pre>{inspect(state[:diagnostics], pretty: true, limit: 50, printable_limit: 4000)}</pre>
             </div>
           </div>
@@ -371,11 +440,29 @@
           phx-update="stream"
         >
           <p id="mail-empty" class="empty-state">
-            Nessun messaggio locale. Un’email compare solo dopo la conferma e l’esecuzione.
-          </p><article :for={{id, item} <- @streams.mailbox} id={id} class="mail-item">
-            <span class="eyebrow">ACCETTATO LOCALMENTE · {item.time}</span><pre>{item.text}</pre>
+            Le bozze e i messaggi locali compaiono dopo la rispettiva conferma.
+          </p>
+          <article
+            :for={{id, item} <- @streams.mailbox}
+            id={id}
+            class="mail-item"
+            data-kind={item.kind}
+          >
+            <span class="eyebrow">{if item.kind == :draft,
+              do: "BOZZA SALVATA",
+              else: "ACCETTATO LOCALMENTE"} · {item.time}</span><pre>{item.text}</pre>
           </article>
         </div>
+        <.link
+          :if={@dev_mailbox and @tab == "mailbox"}
+          id="dev-mailbox-link"
+          href="/dev/mailbox"
+          class="text-button"
+          target="_blank"
+          rel="noopener"
+        >
+          Apri la casella di sviluppo
+        </.link>
         <div
           id="memory-results"
           class={["inspector-content", @tab != "memory" && "hidden"]}

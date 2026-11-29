@@ -1,5 +1,29 @@
 import Config
 
+# Test and application databases are distinct, including their URL overrides.
+# The ordinary pool lets independently supervised GAM/Activity workers commit and
+# reconnect; a Sandbox transaction would not exercise durable recovery.
+database_url =
+  System.get_env(if(config_env() == :test, do: "TEST_DATABASE_URL", else: "DATABASE_URL"))
+
+if database_url do
+  config :demo_spectre, DemoSpectre.Repo, url: database_url
+else
+  if config_env() == :prod, do: raise("DATABASE_URL is required")
+
+  config :demo_spectre, DemoSpectre.Repo,
+    username: System.get_env("PGUSER", "postgres"),
+    password: System.get_env("PGPASSWORD", "postgres"),
+    database: "demo_spectre_#{config_env()}#{System.get_env("MIX_TEST_PARTITION")}",
+    port: String.to_integer(System.get_env("PGPORT", "5433"))
+
+  host = System.get_env("PGHOST", "localhost")
+
+  if String.starts_with?(host, "/"),
+    do: config(:demo_spectre, DemoSpectre.Repo, socket_dir: host),
+    else: config(:demo_spectre, DemoSpectre.Repo, hostname: host)
+end
+
 # config/runtime.exs is executed for all environments, including
 # during releases. It is executed after compilation and before the
 # system starts, so it is typically used to load production configuration

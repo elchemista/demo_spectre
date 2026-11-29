@@ -2,12 +2,12 @@ defmodule DemoSpectre.DiagnosticsFailureTest do
   use ExUnit.Case, async: true
   alias DemoSpectre.Session
 
-  test "a Skill that vanishes after lookup cannot crash the Session callback" do
-    skill = start_supervised!({Agent, fn -> nil end})
-    monitor = Process.monitor(skill)
-    GenServer.stop(skill)
-    assert_receive {:DOWN, ^monitor, :process, ^skill, :normal}
-    root = start_supervised!({DemoSpectre.Test.DiagnosticsProbe, skill: skill})
+  test "an Activity that vanishes after lookup cannot crash the Session callback" do
+    activity_mount = start_supervised!({Agent, fn -> nil end})
+    monitor = Process.monitor(activity_mount)
+    GenServer.stop(activity_mount)
+    assert_receive {:DOWN, ^monitor, :process, ^activity_mount, :normal}
+    root = start_supervised!({DemoSpectre.Test.DiagnosticsProbe, activity_mount: activity_mount})
     state = %{agent: root, owner: self()}
 
     assert {:reply, {:error, :diagnostic_source_unavailable}, ^state} =
@@ -30,7 +30,7 @@ defmodule DemoSpectre.DiagnosticsFailureTest do
   test "identical redacted records keep separate stable IDs across diagnostic pages" do
     records = List.duplicate(%{kind: :evidence, ref: nil, observed_at: 1}, 2)
     page = %{records: records, counts: %{}, revision: 1, next_cursor: :next}
-    snapshot = %{gam: page, skills: %{}, root: %{version: 1}}
+    snapshot = %{gam: page, activity_mounts: %{}, root: %{version: 1}}
 
     source =
       start_supervised!(

@@ -8,7 +8,7 @@ defmodule DemoSpectre.Knowledge.Diagnostics do
 
   def success(tag, ctx) do
     DemoSpectre.Events.publish(ctx.identity.subject, :diagnostic, %{
-      skill: :knowledge,
+      activity_mount: :knowledge,
       code: :unexpected_success_continuation,
       continuation: inspect(tag, limit: 3, printable_limit: 80)
     })
