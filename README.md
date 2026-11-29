@@ -45,13 +45,11 @@ fixture links follow it. Tests use port 4002.
 ### Source dependencies
 
 [`spectre.lock.exs`](spectre.lock.exs) pins the core and nine packages to exact
-Git commits; [`mix.lock`](mix.lock) locks their dependency graph. Public-source
-builds use those commits by default.
+Git commits. [`mix.lock`](mix.lock) locks their dependency graph. These revisions
+are the default for local development, tests and production.
 
-Development and test builds use sibling working trees when the core and all nine
-packages are present. Mix resolves them in the untracked `mix.local.lock`.
-Set `SPECTRE_LOCAL_DEPS=1` to require sibling paths or `SPECTRE_LOCAL_DEPS=0` to
-use the committed revisions. Production uses the committed revisions by default.
+Set `SPECTRE_LOCAL_DEPS=1` to work across compatible sibling checkouts of the
+core and all nine packages. Mix resolves them in the untracked `mix.local.lock`.
 
 ## Website mission with Directive 0.2.0
 

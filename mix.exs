@@ -77,7 +77,7 @@ defmodule DemoSpectre.MixProject do
       ]
   end
 
-  # Production uses the immutable revisions. A complete development workspace uses sibling paths.
+  # Use immutable revisions unless the developer explicitly selects sibling paths.
   defp spectre_deps do
     {pins, _} = Code.eval_file("spectre.lock.exs", __DIR__)
 
@@ -93,20 +93,7 @@ defmodule DemoSpectre.MixProject do
     end)
   end
 
-  defp local_spectre? do
-    case System.get_env("SPECTRE_LOCAL_DEPS") do
-      nil ->
-        {pins, _} = Code.eval_file("spectre.lock.exs", __DIR__)
-
-        Mix.env() in [:dev, :test] and
-          Enum.all?(pins, fn {name, _pin} ->
-            File.regular?(Path.expand("../#{name}/mix.exs", __DIR__))
-          end)
-
-      value ->
-        value == "1"
-    end
-  end
+  defp local_spectre?, do: System.get_env("SPECTRE_LOCAL_DEPS") == "1"
 
   # Aliases are shortcuts or tasks specific to the current project.
   # For example, to install project dependencies and perform other setup tasks, run:
