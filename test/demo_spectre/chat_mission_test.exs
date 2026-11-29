@@ -58,6 +58,47 @@ defmodule DemoSpectre.ChatMissionTest do
     assert_receive {:agent_event, {:activity, %{ref: ^second}, :cancelled}}, 5_000
   end
 
+  test "an addressed edit changes only the chosen plan and preserves references in its text" do
+    session = start_supervised!({Session, self()})
+
+    [first, second] =
+      for goal <- ["spedizioni", "fatture"] do
+        {:ok, _} = Session.input(session, "Nuova missione: #{goal}")
+        assert_receive {:agent_event, {:activity, %{ref: ref, label: ^goal}, :started}}, 5_000
+        assert_receive {:agent_event, {:activity, %{ref: ^ref}, {:waiting_input, _}}}, 5_000
+        ref
+      end
+
+    note = "verifica il documento #{first}"
+    {:ok, _} = Session.input(session, "Modifica la missione #{String.upcase(second)}: #{note}")
+
+    assert_receive {:agent_event, {:activity, %{ref: ^second, revision: 1}, {:waiting_input, _}}},
+                   5_000
+
+    {:ok, _} = Session.input(session, "Mostra il piano #{second}")
+
+    assert_receive {:agent_event,
+                    {:activity, %{ref: ^second}, {:message, {:mission_status, edited}}}},
+                   5_000
+
+    assert Enum.map(edited.steps, & &1.title) == ["fatture", note]
+
+    {:ok, _} = Session.input(session, "Mostra il piano #{first}")
+
+    assert_receive {:agent_event,
+                    {:activity, %{ref: ^first, revision: 0}, {:message, {:mission_status, other}}}},
+                   5_000
+
+    assert Enum.map(other.steps, & &1.title) == ["spedizioni"]
+
+    {:ok, _} =
+      Session.input(session, "Modifica la missione: #{first} è il documento da verificare")
+
+    assert_receive {:agent_event, {:response, _, "Ripeti il comando" <> _, _}}, 5_000
+    {:ok, _} = Session.input(session, "Modifica la missione #{second}:")
+    assert_receive {:agent_event, {:response, _, "Come vuoi modificare la missione?", _}}, 5_000
+  end
+
   test "a real worker crash reaches the human and only an explicit retry relaunches the mission" do
     session = start_supervised!({Session, self()})
     %{agent: agent} = Session.info(session)

@@ -103,6 +103,10 @@ mention a site in one message, then ask `Puoi cercare un contatto su quel sito e
 preparare una bozza?` in the next. The LLM router identifies the mission intent,
 and Spectre uses the URL you supplied. If the site is unclear, the Root asks
 for a single link. GAM asks before saving or delivering.
+The demo Stack explicitly enables `allow_new_plans: true` on Directive.
+With two missions open, `Modifica la missione REF: includi i tempi di consegna`
+changes only the plan whose execution reference replaces `REF`.
+
 The demo also supports the offline commands `missione bozza URL` and
 `missione invia URL`. Lens uses a dedicated
 public browser for these URLs and allows the local fixture pages through the

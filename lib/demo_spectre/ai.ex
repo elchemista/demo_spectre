@@ -30,7 +30,7 @@ defmodule DemoSpectre.AI do
     channel(:email, adapter: DemoSpectre.LocalChannel)
   end
 
-  install(Spectre.Directive, chat: [model: DemoSpectre.ChatMission])
+  install(Spectre.Directive, allow_new_plans: true, chat: [model: DemoSpectre.ChatMission])
 
   if DemoSpectre.OutreachMission.available?() do
     install(DemoSpectre.MissionTools)

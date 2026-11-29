@@ -3,6 +3,11 @@ defmodule DemoSpectre.ChatMission do
 
   @behaviour Spectre.LLM
 
+  @uuid ~S"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+
+  @reference ~r/\b#{@uuid}\b/i
+  @edit_reference ~r/^(#{@uuid})(?=\s|:|$)\s*:?\s*(.*)$/is
+
   @impl true
   def complete(prompt, _options) do
     [_, data] = String.split(prompt, "DIRECTIVE_CHAT_JSON:\n", parts: 2)
@@ -29,10 +34,10 @@ defmodule DemoSpectre.ChatMission do
 
       match =
           Regex.run(
-            ~r/^(?:modifica|aggiorna|rivedi)(?: (?:la )?missione)?\s*[:\-]?\s+(.+)$/isu,
+            ~r/^(?:modifica|aggiorna|rivedi)(?: (?:la )?missione)?(?=\s|:|$)\s*(.*)$/isu,
             text
           ) ->
-        Map.put(targeted("edit", text, missions), "change", List.last(match))
+        edit(List.last(match), missions)
 
       Regex.match?(~r/^(?:ferma(?:ti| (?:la )?missione)?|annulla (?:la )?missione)\b/iu, text) ->
         targeted("stop", text, missions)
@@ -46,19 +51,38 @@ defmodule DemoSpectre.ChatMission do
     end
   end
 
+  defp edit(<<separator, text::binary>>, missions) when separator in [?:, ?-],
+    do: edit_text(String.trim_leading(text), missions)
+
+  defp edit(body, missions) do
+    case Regex.run(@edit_reference, body, capture: :all_but_first) do
+      [ref, change] -> %{"action" => "edit", "ref" => String.downcase(ref), "change" => change}
+      nil -> edit_text(body, missions)
+    end
+  end
+
+  defp edit_text(text, missions),
+    do: Map.put(by_label("edit", text, missions), "change", text)
+
   defp targeted(action, text, missions) do
-    explicit_ref = Regex.run(~r/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/i, text)
+    case Regex.run(@reference, text) do
+      [ref] -> %{"action" => action, "ref" => String.downcase(ref)}
+      nil -> by_label(action, text, missions)
+    end
+  end
+
+  defp by_label(action, text, missions) do
+    text = String.downcase(text)
 
     matches =
       Enum.filter(missions, fn mission ->
         title = mission["label"]
-        is_binary(title) and String.contains?(String.downcase(text), String.downcase(title))
+        is_binary(title) and String.contains?(text, String.downcase(title))
       end)
 
     ref =
-      case {explicit_ref, matches} do
-        {[uuid], _} -> String.downcase(uuid)
-        {nil, [mission]} -> mission["ref"]
+      case matches do
+        [mission] -> mission["ref"]
         _ -> nil
       end
 
