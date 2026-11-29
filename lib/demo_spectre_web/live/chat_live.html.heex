@@ -14,7 +14,7 @@
     <div :if={@error} id="session-error" role="alert" class="error-banner">{@error}</div>
     <div class="workspace">
       <aside class="sidebar">
-        <p class="eyebrow">UN AGENTE, DUE SKILL</p>
+        <p class="eyebrow">UN AGENTE, DUE ACTIVITY_MOUNT</p>
         <h1>Dal sito<br /> all’azione.</h1>
         <p class="intro">Osserva, prepara, conferma. Segui ogni passaggio del tuo agente.</p>
         <div class="scenario">
@@ -52,7 +52,7 @@
           </div>
         </div>
         <div class="scenario">
-          <span class="step-number">02</span><strong>Prova le altre Skill</strong>
+          <span class="step-number">02</span><strong>Prova le altre Activity</strong>
           <p>Continua a lavorare anche con una conferma aperta.</p>
           <div class="quick-grid">
             <.button
@@ -201,9 +201,9 @@
             phx-value-target={target}
           >
             <span class="actor-dot"></span>{label(target)}
-            <span :if={target != "agent"} class="actor-state">{if busy?(@skills, target),
+            <span :if={target != "agent"} class="actor-state">{if busy?(@activity_mounts, target),
               do: "al lavoro",
-              else: "skill"}</span>
+              else: "Activity"}</span>
           </.button>
         </div>
         <div id="messages" class="messages" phx-update="stream" phx-hook="ChatScroll">
@@ -234,13 +234,13 @@
             :for={pending <- @pending ++ Map.values(@activity_pending)}
             id={"pending-#{pending.id}"}
             class="pending-card"
-            data-skill={pending.skill}
+            data-activity_mount={pending.activity_mount}
             data-activity-ref={Map.get(pending, :activity_ref)}
             data-status={pending.status}
             data-presentation-ref={pending.presentation.ref}
           >
             <div>
-              <strong>{label(pending.skill)} · {if pending.status == :foreground,
+              <strong>{label(pending.activity_mount)} · {if pending.status == :foreground,
                 do: "Conferma richiesta",
                 else: "Richiesta sospesa"}</strong><small>
                 <%= if operation = Map.get(pending, :operation) do %>
@@ -255,7 +255,7 @@
                 id={"reject-#{pending.id}"}
                 class="secondary-button"
                 phx-click="confirm"
-                phx-value-skill={pending.skill}
+                phx-value-activity_mount={pending.activity_mount}
                 phx-value-id={pending.id}
                 phx-value-revision={pending.revision}
                 phx-value-presentation={pending.presentation.ref}
@@ -265,7 +265,7 @@
                 id={"confirm-#{pending.id}"}
                 class="primary-button"
                 phx-click="confirm"
-                phx-value-skill={pending.skill}
+                phx-value-activity_mount={pending.activity_mount}
                 phx-value-id={pending.id}
                 phx-value-revision={pending.revision}
                 phx-value-presentation={pending.presentation.ref}
@@ -274,35 +274,34 @@
             </div>
           </div>
         </div>
-        <.form
-          :let={form}
+        <form
           :for={{activity, wait} <- @mission_questions}
-          for={to_form(%{"text" => ""}, as: :mission)}
+          :key={wait.id}
           id={"mission-question-#{wait.id}"}
           phx-submit="mission_answer"
           class="pending-card"
         >
-          <.input
-            type="hidden"
-            name="activity"
-            id={"mission-activity-#{wait.id}"}
-            value={activity}
-          />
-          <.input type="hidden" name="id" id={"mission-wait-#{wait.id}"} value={wait.id} />
-          <.input
-            field={form[:text]}
+          <input type="hidden" name="activity" value={activity} />
+          <input type="hidden" name="wait_id" value={wait.id} />
+          <label for={"mission-answer-#{wait.id}"}>{wait.prompt}</label>
+          <input
             id={"mission-answer-#{wait.id}"}
-            label={wait.prompt}
+            type="text"
+            name="mission[text]"
             maxlength="4000"
             required
           />
-          <.button type="submit" class="secondary-button">Rispondi alla missione</.button>
-        </.form>
+          <button id={"answer-submit-#{wait.id}"} type="submit" class="secondary-button">Rispondi alla missione</button>
+        </form>
         <.form for={@form} id="chat-form" phx-submit="send" phx-change="draft" class="composer">
           <.input
             field={@form[:text]}
             type="text"
-            placeholder={"Scrivi a #{label(@target)}…"}
+            placeholder={
+              if @target == "agent",
+                do: "Scrivi un messaggio o «Nuova missione: …»",
+                else: "Scrivi a #{label(@target)}…"
+            }
             class="chat-input"
             autocomplete="off"
             maxlength="4000"
@@ -334,9 +333,9 @@
         <details class="domain-detail">
           <summary>Identità e processi</summary><code>{@domain}</code>
           <p id="gam-engine">ExGAM {@ex_gam_version}</p>
-          <p :for={{skill, state} <- @skills}>
-            {label(skill)} <code>{state[:pid]}</code>
-          </p><.button id="native-message" class="text-button" phx-click="refresh_skill">Invia un messaggio OTP a Memoria</.button>
+          <p :for={{activity_mount, state} <- @activity_mounts}>
+            {label(activity_mount)} <code>{state[:pid]}</code>
+          </p><.button id="native-message" class="text-button" phx-click="refresh_activity_mount">Invia un messaggio OTP a Memoria</.button>
         </details>
         <details id="operational-diagnostics" class="domain-detail">
           <summary>Diagnostica operativa</summary>
@@ -344,8 +343,8 @@
           <div class="operational-body">
             <h3>Agente</h3>
             <pre>{inspect(@operational, pretty: true, limit: 50, printable_limit: 4000)}</pre>
-            <div :for={{skill, state} <- @skills}>
-              <h3>{label(skill)}</h3>
+            <div :for={{activity_mount, state} <- @activity_mounts}>
+              <h3>{label(activity_mount)}</h3>
               <pre>{inspect(state[:diagnostics], pretty: true, limit: 50, printable_limit: 4000)}</pre>
             </div>
           </div>

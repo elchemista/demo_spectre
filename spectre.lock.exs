@@ -1,7 +1,7 @@
 # Exact source revisions. Update: elixir scripts/update_spectre_pins.exs ../
 [
   spectre: %{
-    ref: "ca8708ef73cfd27931b89954ec2221d33f48e444",
+    ref: "c41506f848c3ddf4899dd2d07d495494ed0954bc",
     git: "https://github.com/elchemista/spectre.git"
   },
   spectre_kinetic: %{
@@ -21,15 +21,15 @@
     git: "https://github.com/elchemista/spectre_prism.git"
   },
   spectre_beam: %{
-    ref: "4a6188abcefb90895bea1d69eda383a16f89b872",
+    ref: "1381135110ce92a85913c1c3309d7e6c20fe513d",
     git: "https://github.com/elchemista/spectre_beam.git"
   },
   spectre_directive: %{
-    ref: "c07fd7e53f2b078405ae31c4d77185675354be72",
+    ref: "e8587d828970f4d9828ad69b37d740a45855527c",
     git: "https://github.com/elchemista/spectre_directive.git"
   },
   spectre_pulse: %{
-    ref: "ef2fd047b0a19e4b0fc37b2e4d1194bad4290769",
+    ref: "d4acb015706c6c08371487824c3bda9101d4ed32",
     git: "https://github.com/elchemista/spectre_pulse.git"
   },
   spectre_ledger: %{

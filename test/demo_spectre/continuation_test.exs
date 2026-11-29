@@ -1,6 +1,6 @@
 defmodule DemoSpectre.ContinuationTest do
   use ExUnit.Case, async: true
-  alias DemoSpectre.{Events, Skills.KnowledgeServer, Skills.OutreachServer}
+  alias DemoSpectre.{Events, Activities.KnowledgeServer, Activities.OutreachServer}
   alias Spectre.Server.{Command, Context}
 
   setup do
@@ -70,7 +70,7 @@ defmodule DemoSpectre.ContinuationTest do
     ctx = %{ctx | assigns: Map.put(ctx.assigns, :contact, contact)}
 
     action = %{
-      operation: {{:skill, :outreach}, :kinetic, :send_email},
+      operation: {{:activity_mount, :outreach}, :kinetic, :send_email},
       args: %{"to" => contact.email}
     }
 

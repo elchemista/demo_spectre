@@ -76,13 +76,12 @@ defmodule DemoSpectre.OutreachMission do
            Regex.run(~r/<spectre-data trust="data">([^<]*)<\/spectre-data>/, prompt_data,
              capture: :all_but_first
            ),
-         {:ok,
-          %{
-            "context" =>
-              %{"mission" => %{"context" => %{"demo_website_mail" => mission}}} = context
-          }} <-
-           escaped |> unescape_data() |> Jason.decode() do
-      context |> next_decision(mission) |> Jason.encode()
+         {:ok, %{"context" => context}} <- escaped |> unescape_data() |> Jason.decode() do
+      case get_in(context, ["mission", "context", "demo_website_mail"]) do
+        nil -> DemoSpectre.ChatMission.next(context)
+        mission -> next_decision(context, mission)
+      end
+      |> Jason.encode()
     else
       _ -> {:error, :invalid_mission_context}
     end

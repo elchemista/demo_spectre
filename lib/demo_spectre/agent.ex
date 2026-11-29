@@ -1,6 +1,6 @@
 defmodule DemoSpectre.Agent do
   @moduledoc """
-  Declares recognition and mounts two independent Skill Server processes.
+  Declares recognition and mounts two independent Activity Server processes.
 
   Both children automatically reuse the root AgentServer's GAM Domain and
   authority ledger. Each mount keeps local state and pending intentions;
@@ -55,20 +55,20 @@ defmodule DemoSpectre.Agent do
   end
 
   # The child gets its own Server, but reuses the root's existing GAM connection.
-  skill(DemoSpectre.Skills.Outreach,
+  activity(DemoSpectre.Activities.Outreach,
     as: :outreach,
-    governed: [{{:skill, :outreach}, :kinetic, :send_email}, :save_report]
+    governed: [{{:activity_mount, :outreach}, :kinetic, :send_email}, :save_report]
   )
 
   # Consent for this mount cannot approve Outreach's separate pending requests.
-  skill(DemoSpectre.Skills.Knowledge,
+  activity(DemoSpectre.Activities.Knowledge,
     as: :knowledge,
     governed: [
       :save_report,
       :forget_memory,
       :learn_memory,
       :send_notice,
-      {{:skill, :knowledge}, :kinetic, :log_hello}
+      {{:activity_mount, :knowledge}, :kinetic, :log_hello}
     ]
   )
 end

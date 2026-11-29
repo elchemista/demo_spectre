@@ -1,10 +1,10 @@
 defmodule DemoSpectreWeb.ChatLive do
-  @moduledoc "Live showcase of one Agent, two Skill processes and their shared GAM Domain."
+  @moduledoc "Live showcase of one Agent, two Activity processes and their shared GAM Domain."
   use DemoSpectreWeb, :live_view
   alias DemoSpectre.{Events, Session}
   alias Spectre.Server
-  @skills %{"outreach" => :outreach, "knowledge" => :knowledge}
-  @consent_targets Map.put(@skills, "directive", :directive)
+  @activity_mounts %{"outreach" => :outreach, "knowledge" => :knowledge}
+  @consent_targets Map.put(@activity_mounts, "directive", :directive)
   @dev_mailbox Application.compile_env(:demo_spectre, :dev_routes, false)
   @tools ~w(lens kinetic mnemonic prism beam directive pulse ledger lab)
 
@@ -26,7 +26,7 @@ defmodule DemoSpectreWeb.ChatLive do
         missions_enabled: DemoSpectre.OutreachMission.available?(),
         form: to_form(%{"text" => ""}, as: :chat),
         previews: %{},
-        skills: %{},
+        activity_mounts: %{},
         pending: [],
         activity_pending: %{},
         mission_questions: %{},
@@ -171,7 +171,7 @@ defmodule DemoSpectreWeb.ChatLive do
   def handle_event(
         "confirm",
         %{
-          "skill" => skill,
+          "activity_mount" => activity_mount,
           "id" => id,
           "revision" => revision,
           "presentation" => presentation,
@@ -179,9 +179,9 @@ defmodule DemoSpectreWeb.ChatLive do
         },
         socket
       )
-      when is_binary(skill) and is_binary(id) and is_binary(revision) and
+      when is_binary(activity_mount) and is_binary(id) and is_binary(revision) and
              is_binary(presentation) and byte_size(revision) <= 20 do
-    with {:ok, mount} <- Map.fetch(@consent_targets, skill),
+    with {:ok, mount} <- Map.fetch(@consent_targets, activity_mount),
          {number, ""} <- Integer.parse(revision),
          true <- answer in ["confermo", "annulla"],
          %{revision: ^number, status: :foreground, presentation: %{ref: ^presentation}} <-
@@ -211,7 +211,7 @@ defmodule DemoSpectreWeb.ChatLive do
 
   def handle_event(
         "mission_answer",
-        %{"activity" => ref, "id" => id, "mission" => %{"text" => text}},
+        %{"activity" => ref, "wait_id" => id, "mission" => %{"text" => text}},
         socket
       )
       when is_binary(ref) and is_binary(id) and is_binary(text) and byte_size(text) <= 4000 do
@@ -241,9 +241,9 @@ defmodule DemoSpectreWeb.ChatLive do
       when tab in ["activity", "gam", "mailbox", "memory", "logs"],
       do: {:noreply, assign(socket, :tab, tab)}
 
-  def handle_event("refresh_skill", _, socket) do
-    with {:ok, skill} <- Server.skill_server(socket.assigns.agent, :knowledge),
-         do: send(skill, :refresh)
+  def handle_event("refresh_activity_mount", _, socket) do
+    with {:ok, activity_mount} <- Server.activity_server(socket.assigns.agent, :knowledge),
+         do: send(activity_mount, :refresh)
 
     {:noreply, socket}
   end
@@ -310,8 +310,14 @@ defmodule DemoSpectreWeb.ChatLive do
      |> stream_insert(:messages, item, limit: -150)}
   end
 
-  def handle_info({:agent_event, {:skill, skill, event}}, socket),
-    do: {:noreply, agent_event(socket, skill, event)}
+  def handle_info(
+        {:agent_event, {:activity, %{type: {:mount, activity_mount}}, {:output, event}}},
+        socket
+      ),
+      do: {:noreply, agent_event(socket, activity_mount, event)}
+
+  def handle_info({:agent_event, {:activity, %{type: {:mount, _}}, _}}, socket),
+    do: {:noreply, socket}
 
   def handle_info({:agent_event, event}, socket),
     do: {:noreply, agent_event(socket, :agent, event)}
@@ -383,15 +389,15 @@ defmodule DemoSpectreWeb.ChatLive do
   @spec refresh_snapshot(Phoenix.LiveView.Socket.t(), map()) :: Phoenix.LiveView.Socket.t()
   defp refresh_snapshot(socket, snapshot) do
     pending =
-      Enum.flat_map(snapshot.skills, fn {skill, state} ->
-        Enum.map(state.pending, &Map.put(&1, :skill, skill))
+      Enum.flat_map(snapshot.activity_mounts, fn {activity_mount, state} ->
+        Enum.map(state.pending, &Map.put(&1, :activity_mount, activity_mount))
       end)
 
     gam = snapshot.gam
 
     socket =
       assign(socket,
-        skills: snapshot.skills,
+        activity_mounts: snapshot.activity_mounts,
         pending: pending,
         revision: gam.revision,
         act_count: Map.get(gam.counts, :acts, 0),
@@ -460,9 +466,9 @@ defmodule DemoSpectreWeb.ChatLive do
 
   defp submit(socket, text, target) do
     opts =
-      case @skills[target] do
+      case @activity_mounts[target] do
         nil -> []
-        mount -> [skill: mount]
+        mount -> [activity: mount]
       end
 
     case Session.input(socket.assigns.session, text, opts) do
@@ -472,11 +478,11 @@ defmodule DemoSpectreWeb.ChatLive do
   end
 
   @spec agent_event(Phoenix.LiveView.Socket.t(), atom(), tuple()) :: Phoenix.LiveView.Socket.t()
-  defp agent_event(socket, skill, {:response, _, text, _}),
-    do: message(socket, to_string(skill), text)
+  defp agent_event(socket, activity_mount, {:response, _, text, _}),
+    do: message(socket, to_string(activity_mount), text)
 
-  defp agent_event(socket, skill, {:preview, interaction, generation, chunk}) do
-    id = "preview-#{skill}-#{interaction}-#{generation}"
+  defp agent_event(socket, activity_mount, {:preview, interaction, generation, chunk}) do
+    id = "preview-#{activity_mount}-#{interaction}-#{generation}"
     body = Map.get(socket.assigns.previews, id, "") <> chunk
 
     socket
@@ -485,7 +491,7 @@ defmodule DemoSpectreWeb.ChatLive do
       :messages,
       %{
         id: id,
-        source: to_string(skill),
+        source: to_string(activity_mount),
         body: body,
         kind: :preview,
         ref: nil,
@@ -495,8 +501,8 @@ defmodule DemoSpectreWeb.ChatLive do
     )
   end
 
-  defp agent_event(socket, skill, {:preview_end, interaction, generation, status}) do
-    id = "preview-#{skill}-#{interaction}-#{generation}"
+  defp agent_event(socket, activity_mount, {:preview_end, interaction, generation, status}) do
+    id = "preview-#{activity_mount}-#{interaction}-#{generation}"
     {body, previews} = Map.pop(socket.assigns.previews, id)
     socket = assign(socket, :previews, previews)
 
@@ -506,7 +512,7 @@ defmodule DemoSpectreWeb.ChatLive do
         :messages,
         %{
           id: id,
-          source: to_string(skill),
+          source: to_string(activity_mount),
           body: body,
           kind: :preview,
           ref: nil,
@@ -519,8 +525,13 @@ defmodule DemoSpectreWeb.ChatLive do
     end
   end
 
-  defp agent_event(socket, skill, {:callback_error, _, callback, _}),
-    do: message(socket, "system", "Errore #{label(skill)} / #{callback}. Consulta il log locale.")
+  defp agent_event(socket, activity_mount, {:callback_error, _, callback, _}),
+    do:
+      message(
+        socket,
+        "system",
+        "Errore #{label(activity_mount)} / #{callback}. Consulta il log locale."
+      )
 
   defp agent_event(socket, :agent, {:activity, activity, event}),
     do: mission_event(socket, activity, event)
@@ -533,7 +544,7 @@ defmodule DemoSpectreWeb.ChatLive do
         pending = %{
           id: ref,
           revision: revision,
-          skill: :directive,
+          activity_mount: :directive,
           activity_ref: activity,
           status: :foreground,
           presentation: %{ref: ref, rendered_payload: body}
@@ -579,8 +590,8 @@ defmodule DemoSpectreWeb.ChatLive do
 
   defp pending_for(socket, :directive, id), do: socket.assigns.activity_pending[id]
 
-  defp pending_for(socket, skill, id),
-    do: Enum.find(socket.assigns.pending, &(&1.skill == skill and &1.id == id))
+  defp pending_for(socket, activity_mount, id),
+    do: Enum.find(socket.assigns.pending, &(&1.activity_mount == activity_mount and &1.id == id))
 
   defp event_item(
          %{kind: :draft, data: %{reference: ref, to: to, subject: subject, body: body}} = event
@@ -623,7 +634,9 @@ defmodule DemoSpectreWeb.ChatLive do
     do: "http://127.0.0.1:#{DemoSpectreWeb.Endpoint.config(:http)[:port]}/fixtures/#{page}"
 
   @spec busy?(map(), String.t()) :: boolean()
-  defp busy?(skills, target), do: get_in(skills, [@skills[target], :busy]) == true
+  defp busy?(activity_mounts, target),
+    do: get_in(activity_mounts, [@activity_mounts[target], :busy]) == true
+
   @spec label(atom() | String.t()) :: String.t()
   defp label(value),
     do:

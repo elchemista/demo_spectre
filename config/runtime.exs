@@ -1,7 +1,7 @@
 import Config
 
 # Test and application databases are distinct, including their URL overrides.
-# The ordinary pool lets independently supervised GAM/Skill workers commit and
+# The ordinary pool lets independently supervised GAM/Activity workers commit and
 # reconnect; a Sandbox transaction would not exercise durable recovery.
 database_url =
   System.get_env(if(config_env() == :test, do: "TEST_DATABASE_URL", else: "DATABASE_URL"))

@@ -1,4 +1,4 @@
-defmodule DemoSpectre.Skills.OutreachServer do
+defmodule DemoSpectre.Activities.OutreachServer do
   @moduledoc """
   Lens → model → Kinetic proposal → GAM consent → local email → consent to remember.
 
@@ -53,7 +53,7 @@ defmodule DemoSpectre.Skills.OutreachServer do
     do:
       respond(
         ctx,
-        "Questa Skill accetta il link della pagina di esempio, stato ricerca o riprendi ricerca."
+        "Questan Activity accetta il link della pagina di esempio, stato ricerca o riprendi ricerca."
       )
 
   @impl true
@@ -75,7 +75,7 @@ defmodule DemoSpectre.Skills.OutreachServer do
     DemoSpectre.Events.record_result(ctx.identity.subject, tag, result)
 
     DemoSpectre.Events.publish(ctx.identity.subject, :tool, %{
-      skill: :outreach,
+      activity_mount: :outreach,
       tool: tool(tag),
       result: inspect(result, limit: 12, printable_limit: 800)
     })
@@ -195,7 +195,7 @@ defmodule DemoSpectre.Skills.OutreachServer do
     do:
       respond(
         assign(ctx, :job_active, false),
-        "Risultato salvato con il tuo consenso. Scrivi memoria per richiamarlo dall’altra Skill."
+        "Risultato salvato con il tuo consenso. Scrivi memoria per richiamarlo dall’altran Activity."
       )
 
   defp next(_, {:consent, status}, ctx),

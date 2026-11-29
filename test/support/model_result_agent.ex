@@ -3,8 +3,8 @@ defmodule DemoSpectre.Test.ModelResultAgent do
   use Spectre.Agent, stack: DemoSpectre.AI, server: DemoSpectre.AgentServer
   router(strategies: [:regex])
 
-  skill(DemoSpectre.Test.ModelResultSkill,
+  activity(DemoSpectre.Test.ModelResultActivity,
     as: :outreach,
-    governed: [{{:skill, :outreach}, :kinetic, :send_email}, :save_report]
+    governed: [{{:activity_mount, :outreach}, :kinetic, :send_email}, :save_report]
   )
 end

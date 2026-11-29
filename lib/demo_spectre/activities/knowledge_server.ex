@@ -1,4 +1,4 @@
-defmodule DemoSpectre.Skills.KnowledgeServer do
+defmodule DemoSpectre.Activities.KnowledgeServer do
   @moduledoc """
   Independent memory and diagnostics through the shared installed Stack.
 
@@ -86,7 +86,10 @@ defmodule DemoSpectre.Skills.KnowledgeServer do
       beam(
         ctx,
         {:deliver, :email,
-         %{to: "owner@demo.local", content: %{type: :text, text: "La Skill Memoria è operativa."}}},
+         %{
+           to: "owner@demo.local",
+           content: %{type: :text, text: "Lan Activity Memoria è operativa."}
+         }},
         on_result: :notified
       )
 
@@ -103,7 +106,9 @@ defmodule DemoSpectre.Skills.KnowledgeServer do
   def handle_pending(pending, input, ctx), do: DemoSpectre.Pending.handle(pending, input, ctx)
   @impl true
   def handle_info(:refresh, ctx),
-    do: {:noreply, respond(ctx, "Refresh ricevuto tramite handle_info nel processo della Skill.")}
+    do:
+      {:noreply,
+       respond(ctx, "Refresh ricevuto tramite handle_info nel processo dellan Activity.")}
 
   @impl true
   def handle_result(
@@ -122,7 +127,7 @@ defmodule DemoSpectre.Skills.KnowledgeServer do
     DemoSpectre.Events.record_result(ctx.identity.subject, tag, result)
 
     DemoSpectre.Events.publish(ctx.identity.subject, :tool, %{
-      skill: :knowledge,
+      activity_mount: :knowledge,
       tool: tool(tag),
       result: inspect(result, limit: 12, printable_limit: 800)
     })
@@ -164,7 +169,7 @@ defmodule DemoSpectre.Skills.KnowledgeServer do
     do:
       respond(
         ctx,
-        "Diagnostica completata: Beam e Pulse disponibili; Lab ha verificato il checkpoint Ledger e letto i metadati operativi della Skill."
+        "Diagnostica completata: Beam e Pulse disponibili; Lab ha verificato il checkpoint Ledger e letto i metadati operativi dellan Activity."
       )
 
   defp next(:recalled, {:ok, memory}, ctx),

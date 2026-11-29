@@ -1,6 +1,6 @@
-defmodule DemoSpectre.Skills.Knowledge do
+defmodule DemoSpectre.Activities.Knowledge do
   @moduledoc "Memory and tool diagnostics, independent of the outreach conversation."
-  use Spectre.Skill, id: :knowledge, server: DemoSpectre.Skills.KnowledgeServer
+  use Spectre.Activity, id: :knowledge, server: DemoSpectre.Activities.KnowledgeServer
 
   flow :knowledge do
     on(:recall,

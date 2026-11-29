@@ -1,5 +1,5 @@
 defmodule DemoSpectre.AgentServer do
-  @moduledoc "The Root conversation stays available while mounted Skills and Activities work."
+  @moduledoc "The Root conversation stays available while mounted Activities and Activities work."
   use Spectre.Server, tools: DemoSpectre.AI, prompt_root: {:priv, :demo_spectre, "prompts"}
 
   alias DemoSpectre.{IntentClassifier, OutreachMission, Routing}
@@ -96,6 +96,32 @@ defmodule DemoSpectre.AgentServer do
 
   if DemoSpectre.OutreachMission.available?() do
     @impl true
+    def handle_activity(%{type: {:mount, name}}, {:failed, reason}, ctx),
+      do: respond(ctx, "L’Activity #{name} si è interrotta (#{inspect(reason, limit: 4)}).")
+
+    def handle_activity(%{ref: ref, restartable: true, label: goal}, {:failed, reason}, ctx),
+      do:
+        respond(
+          ctx,
+          "Missione «#{goal}» interrotta (#{inspect(reason, limit: 4)}). Per ripartire scrivi «Rilancia #{ref}»."
+        )
+
+    def handle_activity(%{type: {:mount, _}}, _, ctx), do: ctx
+
+    def handle_activity(%{label: title, ref: ref}, :started, ctx) when is_binary(title),
+      do: respond(ctx, "Missione avviata: #{title} (#{ref}).")
+
+    def handle_activity(_, {:message, {:mission_status, status}}, ctx) do
+      plan = Enum.map_join(status.steps, " → ", & &1.title)
+
+      respond(
+        ctx,
+        "Missione: #{status.goal}. Passo corrente: #{status.step || "pianificazione"}. Piano v#{status.version}: #{plan}"
+      )
+    end
+
+    def handle_activity(_, :cancelled, ctx), do: respond(ctx, "Missione fermata.")
+
     def handle_activity(_identity, :started, ctx),
       do: respond(ctx, "Missione Directive avviata. Puoi continuare a usare la chat.")
 

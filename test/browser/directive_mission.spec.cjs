@@ -13,7 +13,7 @@ test('Directive saves a draft and delivers it after separate GAM decisions', asy
   await expect(mission).toBeVisible();
 
   const before = await mailbox(request);
-  const consent = page.locator('#pending-requests [data-skill=directive][data-status=foreground]');
+  const consent = page.locator('#pending-requests [data-activity_mount=directive][data-status=foreground]');
   const draft = page.locator('#mailbox article[data-kind=draft]');
   const delivery = page.locator('#mailbox article[data-kind=effect]');
 
@@ -49,4 +49,30 @@ test('Directive saves a draft and delivers it after separate GAM decisions', asy
   expect(sent[0].text_body).not.toBe('');
   await expect(consent).toHaveCount(0);
   await expect(page.locator('#session-error')).toHaveCount(0);
+});
+
+test('a mission composed in chat can be revised, answered and stopped', async ({page}) => {
+  await page.goto('/');
+  const form = page.locator('#chat-form');
+  async function say(text) {
+    await form.locator('input[type=text]').fill(text);
+    await form.getByRole('button', {name: 'Invia messaggio'}).click();
+  }
+  await expect(page.locator('#visit-site')).toBeEnabled();
+  await say('Nuova missione: confronta i preventivi');
+  const question = page.locator('form[phx-submit=mission_answer]');
+  await expect(question).toContainText('confronta i preventivi');
+  await say('Come procede?');
+  await expect(page.locator('#messages')).toContainText('Passo corrente');
+  await say('Modifica la missione: includi i tempi di consegna');
+  await expect(question).toContainText('tempi di consegna');
+  await question.locator('input[type=text]').fill('tabella riassuntiva');
+  await question.getByRole('button').click();
+  await expect(question).toHaveCount(0);
+  await expect(page.locator('#messages .from-agent').last()).toContainText('tabella riassuntiva');
+  await say('Pianifica un inventario');
+  await expect(question).toContainText('inventario');
+  await say('Ferma la missione');
+  await expect(question).toHaveCount(0);
+  await expect(page.locator('#messages')).toContainText('Missione fermata');
 });

@@ -54,7 +54,7 @@ commits across supervised workers rather than a shared Sandbox transaction.
 They cover:
 
 - simultaneous sessions with distinct Domain/checkpoint keys;
-- consent, rejection and presentation correlation across both Skill Servers;
+- consent, rejection and presentation correlation across both Activity Servers;
 - canonical history verification and paginated Domain reads after Session exit;
 - opt-in external payload storage, recovery and absence of a private canary
   from GAM batches, Domain rows and coordination checkpoints.
@@ -83,7 +83,7 @@ Chromium. `CHROMIUM_PATH` selects another executable; `DEMO_URL` changes the
 base URL from `http://localhost:4000`. Lightpanda remains the actual Lens browser;
 Chromium drives the LiveView UI.
 
-The suite exercises the nine-package workflow, simultaneous Skill requests,
+The suite exercises the nine-package workflow, simultaneous Activity requests,
 separate approvals, stale controls, 30-second expiry, reconnection and malformed
 client events. It runs one browser worker to keep these real-time scenarios
 repeatable. Reports are in ignored `playwright-report/` and `test-results/`.

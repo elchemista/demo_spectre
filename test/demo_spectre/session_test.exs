@@ -14,9 +14,14 @@ defmodule DemoSpectre.SessionTest do
     {:ok, _} = Server.input(c.agent, "http://127.0.0.1:4002/fixtures/studio")
     assert_receive {:demo_event, %{kind: :tool, data: %{tool: :lens, result: page}}}, 15_000
     assert is_binary(page)
-    assert_receive {:agent_event, {:skill, :outreach, {:preview, _, _, _}}}, 15_000
+
+    assert_receive {:agent_event,
+                    {:activity, %{type: {:mount, :outreach}, key: :outreach},
+                     {:output, {:preview, _, _, _}}}},
+                   15_000
+
     pending = shown_pending(c, :outreach)
-    assert pending.operation == {{:skill, :outreach}, :kinetic, :send_email}
+    assert pending.operation == {{:activity_mount, :outreach}, :kinetic, :send_email}
 
     refute Enum.any?(
              Events.history(c.id),
@@ -25,7 +30,7 @@ defmodule DemoSpectre.SessionTest do
 
     {:ok, status} = Server.input(c.agent, "status")
     assert_receive {:agent_event, {:response, ^status, _, _}}, 3000
-    # A second Skill may await its own consent without capturing the first one.
+    # A second Activity may await its own consent without capturing the first one.
     {:ok, _} = Server.input(c.agent, "ricorda Una seconda richiesta indipendente.")
     other = shown_pending(c, :knowledge)
 
@@ -33,7 +38,8 @@ defmodule DemoSpectre.SessionTest do
              Session.decide(c.session, :knowledge, other.presentation.ref, :reject)
 
     assert_receive {:agent_event,
-                    {:skill, :knowledge, {:response, _, "Richiesta chiusa" <> _, _}}},
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Richiesta chiusa" <> _, _}}}},
                    5000
 
     confirm(c, :outreach, pending)
@@ -57,23 +63,30 @@ defmodule DemoSpectre.SessionTest do
     assert_receive {:demo_event, %{kind: :effect, data: %{class: "demo.memory"}}}, 10_000
 
     assert_receive {:agent_event,
-                    {:skill, :outreach, {:response, _, "Risultato salvato" <> _, _}}},
+                    {:activity, %{type: {:mount, :outreach}, key: :outreach},
+                     {:output, {:response, _, "Risultato salvato" <> _, _}}}},
                    10_000
 
     {:ok, _} = Server.input(c.agent, "memoria")
-    assert_receive {:agent_event, {:skill, :knowledge, {:response, _, text, _}}}, 10_000
+
+    assert_receive {:agent_event,
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, text, _}}}},
+                   10_000
+
     assert text =~ "hello@atelier.example"
     {:ok, _} = Server.input(c.agent, "diagnostica")
 
     assert_receive {:agent_event,
-                    {:skill, :knowledge, {:response, _, "Diagnostica completata" <> _, _}}},
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Diagnostica completata" <> _, _}}}},
                    10_000
 
     {:ok, _} = Server.input(c.agent, "http://127.0.0.1:4002/fixtures/studio")
 
     assert_receive {:agent_event,
-                    {:skill, :outreach,
-                     {:response, _, "Questo sito risulta già contattato" <> _, _}}},
+                    {:activity, %{type: {:mount, :outreach}, key: :outreach},
+                     {:output, {:response, _, "Questo sito risulta già contattato" <> _, _}}}},
                    5000
 
     assert Enum.count(
@@ -86,10 +99,10 @@ defmodule DemoSpectre.SessionTest do
 
     assert Enum.any?(
              all_records(c.session, snapshot.gam),
-             &(inspect(&1) =~ "spectre_skill_invocation")
+             &(inspect(&1) =~ "spectre_activity_mount_invocation")
            )
 
-    assert snapshot.skills.outreach.pid != snapshot.skills.knowledge.pid
+    assert snapshot.activity_mounts.outreach.pid != snapshot.activity_mounts.knowledge.pid
 
     for tool <- [:lens, :kinetic, :mnemonic, :prism, :beam, :directive, :pulse, :ledger, :lab] do
       assert Enum.any?(Events.history(c.id), &(&1.kind == :tool and &1.data.tool == tool)),
@@ -103,7 +116,7 @@ defmodule DemoSpectre.SessionTest do
 
     assert {:error, :stale_pending} =
              Server.input(c.agent, "confermo",
-               skill: :outreach,
+               activity: :outreach,
                pending: {pending.id, pending.revision}
              )
 
@@ -111,7 +124,8 @@ defmodule DemoSpectre.SessionTest do
              Session.decide(c.session, :knowledge, pending.presentation.ref, :reject)
 
     assert_receive {:agent_event,
-                    {:skill, :knowledge, {:response, _, "Richiesta chiusa" <> _, _}}},
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Richiesta chiusa" <> _, _}}}},
                    5000
 
     refute Enum.any?(
@@ -121,7 +135,7 @@ defmodule DemoSpectre.SessionTest do
 
     assert {:error, :stale_pending} =
              Server.input(c.agent, "confermo",
-               skill: :knowledge,
+               activity: :knowledge,
                pending: {pending.id, pending.revision}
              )
   end
@@ -130,24 +144,26 @@ defmodule DemoSpectre.SessionTest do
     {:ok, _} = Server.input(c.agent, "http://127.0.0.1:4002/fixtures/no-email")
 
     assert_receive {:agent_event,
-                    {:skill, :outreach, {:response, _, "La pagina non contiene" <> _, _}}},
+                    {:activity, %{type: {:mount, :outreach}, key: :outreach},
+                     {:output, {:response, _, "La pagina non contiene" <> _, _}}}},
                    15_000
 
     assert Session.snapshot(c.session).gam.counts.acts == 0
   end
 
-  test "topic changes close the Skill intention through audited GAM lifecycle", c do
+  test "topic changes close the Activity intention through audited GAM lifecycle", c do
     {:ok, _} = Server.input(c.agent, "ricorda Questa nota non deve essere salvata.")
     pending = shown_pending(c, :knowledge)
-    {:ok, _} = Server.input(c.agent, "altro argomento", skill: :knowledge)
+    {:ok, _} = Server.input(c.agent, "altro argomento", activity: :knowledge)
 
     assert_receive {:agent_event,
-                    {:skill, :knowledge, {:response, _, "Richiesta chiusa" <> _, _}}},
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Richiesta chiusa" <> _, _}}}},
                    5000
 
     assert {:error, :stale_pending} =
              Server.input(c.agent, "confermo",
-               skill: :knowledge,
+               activity: :knowledge,
                pending: {pending.id, pending.revision}
              )
 
@@ -165,11 +181,12 @@ defmodule DemoSpectre.SessionTest do
     pending = shown_pending(c, :knowledge)
     confirm(c, :knowledge, pending)
     assert_receive {:demo_event, %{kind: :effect, data: %{class: "demo.beam"}}}, 5000
-    {:ok, skill} = Server.skill_server(c.agent, :knowledge)
-    send(skill, :refresh)
+    {:ok, activity_mount} = Server.activity_server(c.agent, :knowledge)
+    send(activity_mount, :refresh)
 
     assert_receive {:agent_event,
-                    {:skill, :knowledge, {:response, _, "Refresh ricevuto" <> _, _}}},
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Refresh ricevuto" <> _, _}}}},
                    5000
   end
 
@@ -186,7 +203,11 @@ defmodule DemoSpectre.SessionTest do
     task = Task.async(fn -> Session.presented(c.session, ref) end)
     assert {:error, :unauthorized_transport} = Task.await(task)
     assert :ok = Session.presented(c.session, ref)
-    assert_receive {:agent_event, {:skill, :knowledge, {:pending, _, _}}}, 10_000
+
+    assert_receive {:agent_event,
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:pending, _, _}}}},
+                   10_000
 
     task = Task.async(fn -> Session.decide(c.session, :knowledge, ref, :confirm) end)
     assert {:error, :unauthorized_transport} = Task.await(task)
@@ -200,11 +221,13 @@ defmodule DemoSpectre.SessionTest do
 
     assert {:ok, _} =
              Session.input(c.session, "confermo",
-               skill: :knowledge,
+               activity: :knowledge,
                pending: {pending.id, pending.revision}
              )
 
-    assert_receive {:agent_event, {:skill, :knowledge, {:response, _, "Nota salvata" <> _, _}}},
+    assert_receive {:agent_event,
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Nota salvata" <> _, _}}}},
                    5000
 
     assert Enum.count(Events.history(c.id), &(&1.kind == :effect)) == 1
@@ -217,17 +240,21 @@ defmodule DemoSpectre.SessionTest do
     page.records ++ all_records(session, next)
   end
 
-  defp shown_pending(c, skill) do
+  defp shown_pending(c, activity_mount) do
     assert_receive {:presentation, show}, 15_000
     assert is_binary(show["rendered_payload"])
     Session.presented(c.session, show["presentation_ref"])
-    assert_receive {:agent_event, {:skill, ^skill, {:pending, _, id}}}, 15_000
-    {:ok, pid} = Server.skill_server(c.agent, skill)
+
+    assert_receive {:agent_event,
+                    {:activity, %{key: ^activity_mount}, {:output, {:pending, _, id}}}},
+                   15_000
+
+    {:ok, pid} = Server.activity_server(c.agent, activity_mount)
     Enum.find(Server.status(pid).pending, &(&1.id == id))
   end
 
-  defp confirm(c, skill, pending) do
+  defp confirm(c, activity_mount, pending) do
     assert {:ok, _} =
-             Session.decide(c.session, skill, pending.presentation.ref, :confirm)
+             Session.decide(c.session, activity_mount, pending.presentation.ref, :confirm)
   end
 end

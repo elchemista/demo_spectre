@@ -24,8 +24,9 @@ defmodule DemoSpectre.WebsiteRoutingTest do
     end
   end
 
-  test "a bare link still routes to the Outreach Skill" do
-    assert {:ok, {{{:skill, :outreach}, :outreach}, :new_link}, _} = Router.route(Agent, @url)
+  test "a bare link still routes to the Outreach Activity" do
+    assert {:ok, {{{:activity_mount, :outreach}, :outreach}, :new_link}, _} =
+             Router.route(Agent, @url)
   end
 
   test "natural-language requests reach the classifier and route by its label" do

@@ -28,7 +28,7 @@ defmodule DemoSpectre.HistoryTest do
     assert {:error, {:disallowed_canonical_struct, _, _}} = Projection.decode(unknown)
   end
 
-  test "a consented Skill operation can be queried and replayed from PostgreSQL after Session shutdown" do
+  test "a consented Activity operation can be queried and replayed from PostgreSQL after Session shutdown" do
     session = start_supervised!({Session, self()})
     info = Session.info(session)
     Phoenix.PubSub.subscribe(DemoSpectre.PubSub, Events.topic(info.id))
@@ -36,13 +36,22 @@ defmodule DemoSpectre.HistoryTest do
     assert {:ok, _} = Session.input(session, "hello")
     assert_receive {:presentation, show}, 5_000
     assert :ok = Session.presented(session, show["presentation_ref"])
-    assert_receive {:agent_event, {:skill, :knowledge, {:pending, _, _id}}}, 5_000
+
+    assert_receive {:agent_event,
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:pending, _, _id}}}},
+                   5_000
+
     assert {:ok, _} = Session.decide(session, :knowledge, show["presentation_ref"], :confirm)
 
     assert_receive {:demo_event, %{kind: :effect, data: %{class: "demo.log", ref: act_ref}}},
                    5_000
 
-    assert_receive {:agent_event, {:skill, :knowledge, {:response, _, _, _}}}, 5_000
+    assert_receive {:agent_event,
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, _, _}}}},
+                   5_000
+
     monitor = Process.monitor(session)
     :ok = stop_supervised(Session)
     assert_receive {:DOWN, ^monitor, :process, ^session, _}, 5_000
@@ -131,13 +140,22 @@ defmodule DemoSpectre.HistoryTest do
     assert {:ok, _} = Session.input(session, "ricorda " <> canary)
     assert_receive {:presentation, show}, 5_000
     assert :ok = Session.presented(session, show["presentation_ref"])
-    assert_receive {:agent_event, {:skill, :knowledge, {:pending, _, _}}}, 5_000
+
+    assert_receive {:agent_event,
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:pending, _, _}}}},
+                   5_000
+
     assert {:ok, _} = Session.decide(session, :knowledge, show["presentation_ref"], :confirm)
 
     assert_receive {:demo_event, %{kind: :effect, data: %{class: "demo.memory", ref: act_ref}}},
                    5_000
 
-    assert_receive {:agent_event, {:skill, :knowledge, {:response, _, _, _}}}, 5_000
+    assert_receive {:agent_event,
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, _, _}}}},
+                   5_000
+
     monitor = Process.monitor(session)
     :ok = stop_supervised(Session)
     assert_receive {:DOWN, ^monitor, :process, ^session, _}, 5_000

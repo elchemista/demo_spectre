@@ -1,11 +1,21 @@
 # Spectre 0.4 Playground
 
-A Phoenix LiveView chat with one AgentServer, two independent Skill GenServers
+A Phoenix LiveView chat with one AgentServer, two independent Activity GenServers
 and one shared GAM Domain. PostgreSQL/Ecto stores the authority history, Domain
 records and Server checkpoints. The default model is deterministic and needs no
 API key.
 
-![The chat, Skill confirmations and shared GAM inspector](docs/screenshots/showcase.png)
+![The chat, Activity confirmations and shared GAM inspector](docs/screenshots/showcase.png)
+
+## Missioni dalla chat
+
+Nel destinatario Agente scrivi **Nuova missione: confronta i preventivi e poi prepara una tabella**.
+La chat mostra l'avvio e la domanda dell'Activity. Puoi scrivere **Mostra il piano**,
+**Modifica la missione: includi i tempi di consegna** o **Ferma la missione**.
+Rispondi nel campo della singola missione. Con più missioni aperte, specifica il riferimento
+mostrato all'avvio. Se una missione fallisce, la chat mostra il motivo. Scrivi **Rilancia** seguito dal riferimento per ripartire con lo stesso obiettivo. Il comando chat della demo funziona anche in modalità offline.
+Il modello configurato per Directive compone e aggiorna il piano. Le azioni
+di Memoria, Outreach e le approvazioni GAM continuano ad avere il proprio destinatario.
 
 ## Run
 
@@ -97,7 +107,7 @@ The demo also supports the offline commands `missione bozza URL` and
 `missione invia URL`. Lens uses a dedicated
 public browser for these URLs and allows the local fixture pages through the
 demo's existing fixture browser. The Root can answer `status` or route to a
-Skill while a mission is waiting. A page without a unique
+Activity while a mission is waiting. A page without a unique
 contact produces an analysis with no draft to approve. The default model runs
 without credentials and the mailbox stays inside the development app.
 
@@ -109,7 +119,7 @@ without credentials and the mailbox stays inside the development app.
    GAM. Inspect the exact recipient and body, then choose **Confermo** or
    **Annulla**. The local mailbox appears under **Casella**; no SMTP is configured.
 3. Saving the result in Mnemonic needs a separate confirmation. **Memoria**
-   recalls it through the independent Knowledge Skill. Opening the same link
+   recalls it through the independent Knowledge Activity. Opening the same link
    again recalls the saved result and proposes no new email.
 4. Leave Research's confirmation pending and choose **Salva nota**,
    **Diagnostica** or root `status`. Knowledge and root continue independently.
@@ -120,7 +130,7 @@ without credentials and the mailbox stays inside the development app.
    exercise local delivery, the Logger action and the no-contact path.
 
 Use the exact controls on a consent card. An untargeted “yes” never guesses
-which Skill or request to approve. Email, memory save, learning and forgetting
+which Activity or request to approve. Email, memory save, learning and forgetting
 have independent confirmations. Rendering a card is not consent.
 
 **Esplora la memoria** offers search, recall and reflection with sources;
@@ -144,10 +154,10 @@ Spectre starts one ExGAM Domain for the session with `storage: :ledger`.
 ExGAM version. Each Server owns its callbacks, workers, pending intentions and
 separately scoped checkpoint. Root
 operation permissions and each mount's `governed:` references both apply;
-installing a tool or mounting a Skill grants no additional authority.
+installing a tool or mounting an Activity grants no additional authority.
 
 The [source walkthrough](docs/SHARED_GAM.md) explains the callbacks, presentation
-correlation and parallel-Skill exercise. The inspector reads paginated,
+correlation and parallel-Activity exercise. The inspector reads paginated,
 payload-free GAM diagnostics and retains at most 200 displayed records. It
 reacts to change notifications rather than polling the complete ledger.
 

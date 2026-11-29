@@ -1,10 +1,10 @@
 defmodule DemoSpectre.Test.ModelResultServer do
   @moduledoc false
   use Spectre.Server, tools: DemoSpectre.AI
-  alias DemoSpectre.Skills.OutreachServer
+  alias DemoSpectre.Activities.OutreachServer
 
   # Inject at the provider result boundary, keeping the real Kinetic tool,
-  # scoped Skill permissions, registered bindings and GAM admission afterwards.
+  # scoped Activity permissions, registered bindings and GAM admission afterwards.
   @impl true
   def handle_flow(_, input, ctx) do
     ctx =

@@ -325,7 +325,10 @@ if DemoSpectre.OutreachMission.available?() do
 
     defp start_mission_command(session, command) do
       assert {:ok, _} = Session.input(session, command)
-      assert_receive {:agent_event, {:activity, %{ref: ref}, :started}}, @timeout
+
+      assert_receive {:agent_event,
+                      {:activity, %{ref: ref, type: {:website_mission, :outreach}}, :started}},
+                     @timeout
 
       %{agent: agent} = Session.info(session)
       %{activity_connection: {owner, _}} = :sys.get_state(agent)
@@ -369,7 +372,10 @@ if DemoSpectre.OutreachMission.available?() do
 
     defp assert_resume_denied(session, draft_ref) do
       assert {:ok, _} = Session.input(session, "riprendi invio #{draft_ref}")
-      assert_receive {:agent_event, {:activity, %{ref: resumed}, :started}}, @timeout
+
+      assert_receive {:agent_event,
+                      {:activity, %{ref: resumed, type: {:website_mission, :outreach}}, :started}},
+                     @timeout
 
       assert_receive {:agent_event,
                       {:activity, %{ref: ^resumed}, {:completed, %{result: result}}}},

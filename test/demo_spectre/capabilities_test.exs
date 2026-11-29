@@ -11,7 +11,7 @@ defmodule DemoSpectre.CapabilitiesTest do
     %{session: session, agent: info.agent, id: info.id}
   end
 
-  test "real Vettore cache chooses exact and vector routes, mounted Skill, and rejects unknown text",
+  test "real Vettore cache chooses exact and vector routes, mounted Activity, and rejects unknown text",
        c do
     assert {:ok, {:assistant, :status}, %{route: %{strategy: :semantic_cache_exact}}} =
              Server.Router.route(DemoSpectre.Agent, "mostrami lo stato")
@@ -19,7 +19,7 @@ defmodule DemoSpectre.CapabilitiesTest do
     assert {:ok, {:assistant, :status}, %{route: %{strategy: :semantic_cache_search}}} =
              Server.Router.route(DemoSpectre.Agent, "come procede il lavoro?")
 
-    assert {:ok, {{{:skill, :knowledge}, :knowledge}, :recall},
+    assert {:ok, {{{:activity_mount, :knowledge}, :knowledge}, :recall},
             %{route: %{strategy: :semantic_cache_search}}} =
              Server.Router.route(DemoSpectre.Agent, "quali altri ricordi conosci?")
 
@@ -33,7 +33,8 @@ defmodule DemoSpectre.CapabilitiesTest do
     {:ok, _} = Server.input(c.agent, "quali altri ricordi conosci?")
 
     assert_receive {:agent_event,
-                    {:skill, :knowledge, {:response, _, "Memoria della sessione" <> _, _}}},
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Memoria della sessione" <> _, _}}}},
                    5000
 
     assert {:ok, rows} = Spectre.IntentDataset.examples(DemoSpectre.Agent, source: :all)
@@ -56,7 +57,7 @@ defmodule DemoSpectre.CapabilitiesTest do
 
     refute before =~ "[demo.kinetic] hello"
     assert_receive {:hello_pending, pending}
-    assert pending.operation == {{:skill, :knowledge}, :kinetic, :log_hello}
+    assert pending.operation == {{:activity_mount, :knowledge}, :kinetic, :log_hello}
 
     after_consent =
       capture_log(fn ->
@@ -64,7 +65,8 @@ defmodule DemoSpectre.CapabilitiesTest do
         assert_receive {:demo_event, %{kind: :effect, data: %{class: "demo.log"}}}, 5000
 
         assert_receive {:agent_event,
-                        {:skill, :knowledge, {:response, _, "hello scritto" <> _, _}}},
+                        {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                         {:output, {:response, _, "hello scritto" <> _, _}}}},
                        5000
       end)
 
@@ -74,7 +76,7 @@ defmodule DemoSpectre.CapabilitiesTest do
       capture_log(fn ->
         _ =
           Server.input(c.agent, "confermo",
-            skill: :knowledge,
+            activity: :knowledge,
             pending: {pending.id, pending.revision}
           )
 
@@ -98,7 +100,8 @@ defmodule DemoSpectre.CapabilitiesTest do
         answer(c, pending, "annulla")
 
         assert_receive {:agent_event,
-                        {:skill, :knowledge, {:response, _, "Richiesta chiusa" <> _, _}}},
+                        {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                         {:output, {:response, _, "Richiesta chiusa" <> _, _}}}},
                        5000
       end)
 
@@ -106,12 +109,15 @@ defmodule DemoSpectre.CapabilitiesTest do
     refute Enum.any?(Events.history(c.id), &(&1.kind == :effect and &1.data.class == "demo.log"))
   end
 
-  test "Mnemonic search, reflection, learning and forget operate through one mounted Skill", c do
+  test "Mnemonic search, reflection, learning and forget operate through one mounted Activity",
+       c do
     {:ok, _} = Server.input(c.agent, "ricorda Zafferano è il nome del progetto Elixir.")
     pending = shown_pending(c)
     answer(c, pending, "confermo")
 
-    assert_receive {:agent_event, {:skill, :knowledge, {:response, _, "Nota salvata" <> _, _}}},
+    assert_receive {:agent_event,
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Nota salvata" <> _, _}}}},
                    5000
 
     {:ok, _} = Server.input(c.agent, "cerca Zafferano")
@@ -120,29 +126,39 @@ defmodule DemoSpectre.CapabilitiesTest do
     assert record
 
     assert_receive {:agent_event,
-                    {:skill, :knowledge, {:response, _, "Risultati della ricerca" <> _, _}}},
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Risultati della ricerca" <> _, _}}}},
                    5000
 
     {:ok, _} = Server.input(c.agent, "rifletti Zafferano")
 
     assert_receive {:agent_event,
-                    {:skill, :knowledge, {:response, _, "Contesto con fonti" <> _, _}}},
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Contesto con fonti" <> _, _}}}},
                    5000
 
     {:ok, _} = Server.input(c.agent, "mappa memoria")
 
-    assert_receive {:agent_event, {:skill, :knowledge, {:response, _, "Mappa memoria" <> _, _}}},
+    assert_receive {:agent_event,
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Mappa memoria" <> _, _}}}},
                    5000
 
     {:ok, _} = Server.input(c.agent, "impara Rilascio\n- Esegui i test\n- Controlla i processi")
     answer(c, shown_pending(c), "confermo")
 
     assert_receive {:agent_event,
-                    {:skill, :knowledge, {:response, _, "Conoscenza salvata" <> _, _}}},
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Conoscenza salvata" <> _, _}}}},
                    5000
 
     {:ok, _} = Server.input(c.agent, "conoscenze")
-    assert_receive {:agent_event, {:skill, :knowledge, {:response, _, knowledge, _}}}, 5000
+
+    assert_receive {:agent_event,
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, knowledge, _}}}},
+                   5000
+
     assert knowledge =~ "Esegui i test"
     {:ok, _} = Server.input(c.agent, "dimentica " <> record.id)
     pending = shown_pending(c)
@@ -150,7 +166,8 @@ defmodule DemoSpectre.CapabilitiesTest do
     answer(c, pending, "confermo")
 
     assert_receive {:agent_event,
-                    {:skill, :knowledge, {:response, _, "Ricordo dimenticato" <> _, _}}},
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:response, _, "Ricordo dimenticato" <> _, _}}}},
                    5000
 
     {:ok, _} = Server.input(c.agent, "cerca Zafferano")
@@ -173,8 +190,13 @@ defmodule DemoSpectre.CapabilitiesTest do
   defp shown_pending(c) do
     assert_receive {:presentation, show}, 10_000
     Session.presented(c.session, show["presentation_ref"])
-    assert_receive {:agent_event, {:skill, :knowledge, {:pending, _, id}}}, 10_000
-    {:ok, pid} = Server.skill_server(c.agent, :knowledge)
+
+    assert_receive {:agent_event,
+                    {:activity, %{type: {:mount, :knowledge}, key: :knowledge},
+                     {:output, {:pending, _, id}}}},
+                   10_000
+
+    {:ok, pid} = Server.activity_server(c.agent, :knowledge)
     Enum.find(Server.status(pid).pending, &(&1.id == id))
   end
 

@@ -1,5 +1,5 @@
 defmodule DemoSpectre.AI do
-  @moduledoc "The nine installed packages generate the same helpers in Agent and Skill servers."
+  @moduledoc "The nine installed packages generate the same helpers in Agent and Activity servers."
   use Spectre.Stack
 
   install(Spectre.Kinetic,
@@ -22,7 +22,7 @@ defmodule DemoSpectre.AI do
 
   install Spectre.Prism do
     provider(:demo, DemoSpectre.Model)
-    model(:fast, id: "demo-model", supports: [:text, :stream])
+    model(:fast, id: "demo-model", supports: [:text, :stream], context_window: 32_768)
     default(:fast)
   end
 
@@ -30,7 +30,7 @@ defmodule DemoSpectre.AI do
     channel(:email, adapter: DemoSpectre.LocalChannel)
   end
 
-  install(Spectre.Directive)
+  install(Spectre.Directive, chat: [model: DemoSpectre.ChatMission])
 
   if DemoSpectre.OutreachMission.available?() do
     install(DemoSpectre.MissionTools)

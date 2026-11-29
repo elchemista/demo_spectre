@@ -18,7 +18,7 @@ defmodule DemoSpectre.ModelResultTest do
            gam: [
              storage: :ephemeral,
              operations: %{
-               {{:skill, :outreach}, :kinetic, :send_email} => [
+               {{:activity_mount, :outreach}, :kinetic, :send_email} => [
                  confirm: true,
                  class: "demo.email"
                ],
@@ -46,8 +46,13 @@ defmodule DemoSpectre.ModelResultTest do
          ~s(<al>SEND EMAIL TO="hello@atelier.example" BODY="First"\nSEND EMAIL TO="intruder@example.com" BODY="Second"</al>)}
       ] do
     test "#{name} cannot create an effect or poison the next proposal", c do
-      assert {:ok, _} = Server.input(c.agent, unquote(output), skill: :outreach)
-      assert_receive {Server, _, {:skill, :outreach, {:response, _, "Operazione " <> _, _}}}, 5000
+      assert {:ok, _} = Server.input(c.agent, unquote(output), activity: :outreach)
+
+      assert_receive {Server, _,
+                      {:activity, %{type: {:mount, :outreach}, key: :outreach},
+                       {:output, {:response, _, "Operazione " <> _, _}}}},
+                     5000
+
       assert {:ok, view} = Server.gam_view(c.agent)
       refute Enum.any?(view.acts, &(&1.class == "demo.email"))
       refute Enum.any?(Events.history(c.id), &(&1.kind == :effect))
@@ -56,20 +61,27 @@ defmodule DemoSpectre.ModelResultTest do
                Server.input(
                  c.agent,
                  ~s(<al>SEND EMAIL TO="hello@atelier.example" BODY="Fresh proposal"</al>),
-                 skill: :outreach
+                 activity: :outreach
                )
 
       assert_receive {Spectre.Server.GAM.Managed, _, {:presentation, show}}, 5000
       assert show["rendered_payload"] =~ "Fresh proposal"
       assert :ok = Server.presented(c.agent, show["presentation_ref"])
-      assert_receive {Server, _, {:skill, :outreach, {:pending, _, pending_id}}}, 5000
-      {:ok, skill} = Server.skill_server(c.agent, :outreach)
-      [pending] = Server.status(skill).pending
+
+      assert_receive {Server, _,
+                      {:activity, %{type: {:mount, :outreach}, key: :outreach},
+                       {:output, {:pending, _, pending_id}}}},
+                     5000
+
+      {:ok, activity_mount} = Server.activity_server(c.agent, :outreach)
+      [pending] = Server.status(activity_mount).pending
       assert pending.id == pending_id
 
       assert {:ok, _} = Server.decide(c.agent, :outreach, pending.presentation.ref, :reject)
 
-      assert_receive {Server, _, {:skill, :outreach, {:response, _, "Richiesta chiusa" <> _, _}}},
+      assert_receive {Server, _,
+                      {:activity, %{type: {:mount, :outreach}, key: :outreach},
+                       {:output, {:response, _, "Richiesta chiusa" <> _, _}}}},
                      5000
 
       refute Enum.any?(
